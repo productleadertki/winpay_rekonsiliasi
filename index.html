@@ -686,10 +686,7 @@
               <div style="width:1px;height:40px;background:var(--slate-200);flex-shrink:0"></div>
               <div>
                 <div style="font-size:11px;font-weight:600;color:var(--slate-500);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Data Client / Partner</div>
-                <label for="upload-partner-csv" class="upload-partner-btn">
-                  <i data-lucide="upload-cloud"></i> Upload Excel / CSV
-                </label>
-                <input type="file" id="upload-partner-csv" accept=".xlsx,.csv,.xls" style="display:none" onchange="onUploadPartner(this)">
+                <span style="font-size:12px;color:var(--slate-600)">Upload per tanggal di halaman <strong>Rekonsiliasi Harian</strong></span>
               </div>
             </div>
             <select class="form-select" id="batch-filter-year" onchange="filterBatchRecon()">
@@ -702,6 +699,24 @@
               <option>Perlu Cek</option>
               <option>Tidak Match</option>
             </select>
+          </div>
+
+          <!-- Process state tabs: Belum / Sudah diproses -->
+          <div class="card" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div class="proc-tabs" id="batch-proc-tabs">
+              <button class="proc-tab active" data-proc="all" onclick="setBatchProc('all')">
+                Semua <span class="proc-count" id="proc-count-all">0</span>
+              </button>
+              <button class="proc-tab" data-proc="belum" onclick="setBatchProc('belum')">
+                Belum Diproses <span class="proc-count" id="proc-count-belum">0</span>
+              </button>
+              <button class="proc-tab" data-proc="sudah" onclick="setBatchProc('sudah')">
+                Sudah Diproses <span class="proc-count" id="proc-count-sudah">0</span>
+              </button>
+            </div>
+            <span style="font-size:11px;color:var(--slate-500)">
+              Status proses rekonsiliasi per periode bulanan
+            </span>
           </div>
 
           <!-- Batch table -->
@@ -738,6 +753,7 @@
                     <th class="center">Total Transaksi Partner</th>
                     <th class="right">Nominal Transaksi</th>
                     <th class="center">Status Rekonsiliasi</th>
+                    <th class="center">Status Proses</th>
                     <th class="right">Lihat Detail</th>
                   </tr>
                 </thead>
@@ -806,7 +822,7 @@
             <div class="card-header">
               <div>
                 <div class="card-title">Rekonsiliasi Harian</div>
-                <div class="card-subtitle">Klik baris atau <strong>Lihat Detail</strong> untuk memeriksa transaksi per tanggal</div>
+                <div class="card-subtitle">Upload data partner per tanggal langsung di baris · klik <strong>Lihat Detail</strong> untuk memeriksa transaksi</div>
               </div>
             </div>
             <div class="table-wrap">
@@ -820,6 +836,7 @@
                     <th class="right">Nominal Partner</th>
                     <th class="right">Selisih</th>
                     <th class="center">Status Rekonsiliasi</th>
+                    <th class="center">Upload Partner</th>
                     <th class="right">Lihat Detail</th>
                   </tr>
                 </thead>
@@ -866,6 +883,19 @@
             </div>
           </div>
 
+          <!-- Detail view tabs: Transaksi | Detail Perbedaan -->
+          <div class="detail-tabs">
+            <button class="detail-tab active" data-dtab="transaksi" onclick="switchDetailTab('transaksi')">
+              <i data-lucide="list" style="width:14px;height:14px"></i> Transaksi
+            </button>
+            <button class="detail-tab" data-dtab="perbedaan" onclick="switchDetailTab('perbedaan')">
+              <i data-lucide="git-compare" style="width:14px;height:14px"></i> Detail Perbedaan
+            </button>
+          </div>
+
+          <!-- TAB: Transaksi (existing) -->
+          <div id="detail-tab-transaksi">
+
           <!-- Filter pills + search -->
           <div class="filter-bar">
             <div class="pill-group">
@@ -906,6 +936,46 @@
               </table>
             </div>
           </div>
+
+          </div><!-- /detail-tab-transaksi -->
+
+          <!-- TAB: Detail Perbedaan -->
+          <div id="detail-tab-perbedaan" style="display:none">
+
+            <!-- Difference summary -->
+            <div class="diff-summary" id="diff-summary"></div>
+
+            <!-- Difference table -->
+            <div class="card" style="overflow:hidden">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Detail Perbedaan Transaksi</div>
+                  <div class="card-subtitle">Transaksi yang tidak match — selisih nominal, channel, dan penyebabnya</div>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th class="center">No</th>
+                      <th>ID Referensi</th>
+                      <th>Nama Sekolah</th>
+                      <th>Channel</th>
+                      <th class="right">Nominal Bank</th>
+                      <th class="right">Nominal Sistem</th>
+                      <th class="right">Selisih</th>
+                      <th>Jenis Perbedaan</th>
+                      <th>Penyebab</th>
+                      <th class="center">Status</th>
+                      <th class="right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recon-diff-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+          </div><!-- /detail-tab-perbedaan -->
         </div>  <!-- /recon-sub-rekonsiliasi -->
         </div>
 

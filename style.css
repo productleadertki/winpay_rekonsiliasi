@@ -1309,6 +1309,76 @@ body { height: 100%; overflow: hidden; }
 .recon-tabs { flex-shrink: 0; }
 .recon-sub { flex: 1; min-height: 0; }
 
+/* ============================================================
+   PROCESS STATE TABS (Belum / Sudah Diproses)
+   ============================================================ */
+.proc-tabs {
+  display: inline-flex; gap: 2px; padding: 3px;
+  background: #eef0f4; border-radius: 6px;
+}
+.proc-tab {
+  padding: 5px 14px; border: none; border-radius: 4px;
+  background: transparent; cursor: pointer;
+  font-size: 11px; font-weight: 600; color: var(--slate-500);
+  transition: background .12s, color .12s;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.proc-tab:hover { color: var(--slate-800); }
+.proc-tab.active { background: #fff; color: var(--slate-900); box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+.proc-count {
+  font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px;
+  background: var(--slate-200); color: var(--slate-600);
+}
+.proc-tab.active .proc-count { background: #dbeafe; color: #1e40af; }
+
+/* ============================================================
+   DETAIL VIEW TABS (Transaksi / Detail Perbedaan)
+   ============================================================ */
+.detail-tabs {
+  display: flex; gap: 0; border-bottom: 1px solid #dee2e8;
+  background: #fff; border-radius: 6px 6px 0 0;
+  padding: 0 8px;
+}
+.detail-tab {
+  padding: 9px 16px; border: none; background: transparent; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--slate-500);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color .12s, border-color .12s;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.detail-tab:hover { color: var(--slate-800); }
+.detail-tab.active { color: #1e40af; border-bottom-color: #1e40af; }
+
+/* Per-date upload cell */
+.row-upload-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px; border-radius: 4px; cursor: pointer;
+  font-size: 11px; font-weight: 600; border: 1px solid #cbd5e1;
+  background: #fff; color: var(--slate-600); transition: all .12s;
+  white-space: nowrap;
+}
+.row-upload-btn:hover { border-color: #1e40af; color: #1e40af; background: #eef2ff; }
+.row-upload-btn.done { border-color: #a7f3d0; background: #ecfdf5; color: #166534; }
+.row-upload-btn input[type="file"] { display: none; }
+
+/* Difference detail panel */
+.diff-summary {
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 0;
+  background: #fff; border: 1px solid #dee2e8; border-radius: 6px;
+  overflow: hidden; margin-bottom: 16px;
+}
+.diff-summary-item { padding: 12px 16px; border-right: 1px solid #eef0f3; }
+.diff-summary-item:last-child { border-right: none; }
+.diff-summary-label {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .07em; color: var(--slate-500);
+}
+.diff-summary-value {
+  font-size: 16px; font-weight: 700; margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) { .diff-summary { grid-template-columns: repeat(2,1fr); } }
+
 /* ---- Tab section base ---- */
 .tab-section { min-height: 100%; }
 .tab-section.active { animation: none; }  /* remove fadeIn for SPA feel */

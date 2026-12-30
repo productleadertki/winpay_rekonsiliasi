@@ -223,7 +223,7 @@ const reconData = [
   },
   {
     isoDate: '2026-12-25', displayDate: '25 Des 2026',
-    pspTrx: 612, partnerTrx: 612,
+    pspTrx: 612, partnerTrx: 612, partnerUploaded: false,
     transactions: [
       { id:'REF-2501', va:'8801202600811', channel:'Mandiri Bill', school:'SMP Al-Azhar 14',    accountName:'VA Uang Pangkal AL-14', bank:19800000, partnerRef:'PTR-882501', partnerAccount:'SMP AL AZHAR 14',    system:19800000, status:'Match', note:'Sesuai mutasi' },
       { id:'REF-2502', va:'8801202600812', channel:'BSI VA',       school:'MAN Insan Cendekia', accountName:'VA Asrama MAN IC',      bank:11400000, partnerRef:'PTR-882502', partnerAccount:'MAN INSAN CENDEKIA', system:11400000, status:'Match', note:'Sesuai mutasi' },
@@ -243,6 +243,26 @@ const batchData = [
 let _currentReconDate   = null;
 let _detailStatusFilter = 'Semua';
 let _currentBatch       = null;
+let _batchProcFilter    = 'all';   // 'all' | 'belum' | 'sudah'
+let _detailTab          = 'transaksi';
+
+/* ---- Process state helpers ---- */
+function isBatchProcessed(batch) {
+  // A period is "sudah diproses" when its reconciliation is finished:
+  // no unmatch/pending transactions left and partner data has been uploaded.
+  const sum = computeBatchSummary(batch);
+  if (batch.processed === false) return false;
+  if (batch.processed === true)  return true;
+  return sum.status === 'Match';
+}
+
+function setBatchProc(state) {
+  _batchProcFilter = state;
+  document.querySelectorAll('#batch-proc-tabs .proc-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.proc === state);
+  });
+  filterBatchRecon();
+}
 
 /* ---- Batch summary ---- */
 function computeBatchSummary(batch) {
@@ -272,11 +292,20 @@ function filterBatchRecon() {
   const stFilt   = (document.getElementById('batch-filter-status')?.value || '');
 
   const rows = batchData.filter(b => {
-    return (!yearFilt || String(b.year) === yearFilt) && (!stFilt || computeBatchSummary(b).status === stFilt);
+    const procOk = _batchProcFilter === 'all'
+      || (_batchProcFilter === 'belum' && !isBatchProcessed(b))
+      || (_batchProcFilter === 'sudah' &&  isBatchProcessed(b));
+    return (!yearFilt || String(b.year) === yearFilt)
+        && (!stFilt || computeBatchSummary(b).status === stFilt)
+        && procOk;
   }).map(batch => {
     const sum  = computeBatchSummary(batch);
     const diff = sum.bankNominal - sum.systemNominal;
     const dc   = diff === 0 ? 'td-success' : 'td-danger';
+    const done = isBatchProcessed(batch);
+    const procBadge = done
+      ? `<span class="badge success">Sudah Diproses</span>`
+      : `<span class="badge warning">Belum Diproses</span>`;
     return `
       <tr class="recon-row" onclick="openReconMonth('${batch.id}')">
         <td class="td-bold">${batch.year}</td>
@@ -286,6 +315,7 @@ function filterBatchRecon() {
         <td class="td-center">${sum.totalPartnerTrx.toLocaleString('id-ID')}</td>
         <td class="td-right td-bold">${fmt(sum.systemNominal)}</td>
         <td class="td-center">${statusBadge(sum.status)}</td>
+        <td class="td-center">${procBadge}</td>
         <td class="td-right">
           <button onclick="event.stopPropagation();openReconMonth('${batch.id}')"
             class="btn btn-sm" style="background:var(--indigo-50);color:var(--indigo-700);">
@@ -295,7 +325,7 @@ function filterBatchRecon() {
       </tr>`;
   });
   tbody.innerHTML = rows.length ? rows.join('') :
-    `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--slate-400)">Tidak ada data.</td></tr>`;
+    `<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--slate-400)">Tidak ada data.</td></tr>`;
   updateBatchPie();
   // Update inline status strip
   const counts = { Match:0, 'Perlu Cek':0, 'Tidak Match':0 };
@@ -304,6 +334,12 @@ function filterBatchRecon() {
   setEl('batch-count-match',   counts['Match']       || 0);
   setEl('batch-count-cek',     counts['Perlu Cek']   || 0);
   setEl('batch-count-unmatch', counts['Tidak Match'] || 0);
+  // Update process tab counters
+  const nBelum = batchData.filter(b => !isBatchProcessed(b)).length;
+  const nSudah = batchData.length - nBelum;
+  setEl('proc-count-all',   batchData.length);
+  setEl('proc-count-belum', nBelum);
+  setEl('proc-count-sudah', nSudah);
 }
 
 function openReconMonth(batchId) {
@@ -488,6 +524,19 @@ function filterDailyRecon() {
     filteredDays.push(day);
 
     const diffColor = sum.diff === 0 ? 'td-success' : 'td-danger';
+    const uploaded = day.partnerUploaded !== false;
+    const uploadBtn = uploaded
+      ? `<button class="row-upload-btn done" onclick="event.stopPropagation();document.getElementById('upload-day-${day.isoDate}').click()" title="Upload ulang data partner">
+           <i data-lucide="check-circle-2" style="width:12px;height:12px"></i> Uploaded
+           <input type="file" id="upload-day-${day.isoDate}" accept=".xlsx,.csv,.xls" onchange="uploadPartnerForDay('${day.isoDate}', this)">
+         </button>`
+      : `<button class="row-upload-btn" onclick="event.stopPropagation();document.getElementById('upload-day-${day.isoDate}').click()" title="Upload data partner">
+           <i data-lucide="upload-cloud" style="width:12px;height:12px"></i> Upload
+           <input type="file" id="upload-day-${day.isoDate}" accept=".xlsx,.csv,.xls" onchange="uploadPartnerForDay('${day.isoDate}', this)">
+         </button>`;
+    const procBadge = uploaded
+      ? `<span class="badge success">Sudah</span>`
+      : `<span class="badge warning">Belum</span>`;
 
     rows.push(`
       <tr class="recon-row" onclick="openReconDetail('${day.isoDate}')">
@@ -498,6 +547,7 @@ function filterDailyRecon() {
         <td class="td-right td-bold">${fmt(sum.totalSystem)}</td>
         <td class="td-right ${diffColor}">${sum.diff === 0 ? 'Rp 0' : fmtDiff(sum.diff)}</td>
         <td class="td-center">${statusBadge(sum.status)}</td>
+        <td class="td-center">${uploadBtn}</td>
         <td class="td-right">
           <button onclick="event.stopPropagation();openReconDetail('${day.isoDate}')"
             class="btn btn-sm" style="background:var(--indigo-50);color:var(--indigo-700);">
@@ -513,20 +563,120 @@ function filterDailyRecon() {
 
   tbody.innerHTML = rows.length
     ? rows.join('')
-    : `<tr><td colspan="8" class="empty-row" style="text-align:center;padding:32px;color:var(--slate-400)">Tidak ada data rekonsiliasi yang sesuai filter.</td></tr>`;
+    : `<tr><td colspan="9" class="empty-row" style="text-align:center;padding:32px;color:var(--slate-400)">Tidak ada data rekonsiliasi yang sesuai filter.</td></tr>`;
   updateDailyPie(filteredDays);
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+/* ---- Upload partner data untuk satu tanggal ---- */
+function uploadPartnerForDay(isoDate, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const day = reconData.find(d => d.isoDate === isoDate);
+  if (day) day.partnerUploaded = true;
+  showToast(`File "${file.name}" untuk ${day ? day.displayDate : isoDate} sedang diproses...`, 'indigo');
+  setTimeout(() => {
+    showToast(`Upload "${file.name}" (${day ? day.displayDate : isoDate}) berhasil. Data partner dimuat.`, 'emerald');
+    filterDailyRecon();
+  }, 1200);
+  input.value = '';
+}
+
+/* ---- Detail view tabs: Transaksi | Detail Perbedaan ---- */
+function switchDetailTab(tab) {
+  _detailTab = tab;
+  document.querySelectorAll('.detail-tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.dtab === tab);
+  });
+  const tTx = document.getElementById('detail-tab-transaksi');
+  const tDf = document.getElementById('detail-tab-perbedaan');
+  if (tTx) tTx.style.display = tab === 'transaksi' ? '' : 'none';
+  if (tDf) tDf.style.display = tab === 'perbedaan' ? '' : 'none';
+  if (tab === 'perbedaan') renderDiffTable();
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+/* ---- Render Detail Perbedaan ---- */
+function renderDiffTable() {
+  const day = reconData.find(d => d.isoDate === _currentReconDate);
+  if (!day) return;
+  // Transactions with a difference (Tidak Match or Pending)
+  const diffs = day.transactions.filter(t => t.status !== 'Match');
+
+  // Summary
+  const sumEl = document.getElementById('diff-summary');
+  if (sumEl) {
+    const totalSelisih = diffs.reduce((s, t) => s + Math.abs(t.bank - t.system), 0);
+    sumEl.innerHTML = `
+      <div class="diff-summary-item">
+        <div class="diff-summary-label">Transaksi Berbeda</div>
+        <div class="diff-summary-value" style="color:#991b1b">${diffs.length}</div>
+      </div>
+      <div class="diff-summary-item">
+        <div class="diff-summary-label">Total Selisih</div>
+        <div class="diff-summary-value" style="color:#991b1b">${totalSelisih ? fmt(totalSelisih) : 'Rp 0'}</div>
+      </div>
+      <div class="diff-summary-item">
+        <div class="diff-summary-label">Tidak Match</div>
+        <div class="diff-summary-value">${diffs.filter(t => t.status === 'Tidak Match').length}</div>
+      </div>
+      <div class="diff-summary-item">
+        <div class="diff-summary-label">Pending</div>
+        <div class="diff-summary-value" style="color:#92400e">${diffs.filter(t => t.status === 'Pending').length}</div>
+      </div>`;
+  }
+
+  const tbody = document.getElementById('recon-diff-tbody');
+  if (!tbody) return;
+
+  if (!diffs.length) {
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:32px;font-size:13px;color:var(--slate-400)">Tidak ada perbedaan — semua transaksi match.</td></tr>`;
+    return;
+  }
+
+  const chMap = { 'BRIVA':'bri','BNI VA':'bni','BCA VA':'bca','Mandiri Bill':'mdr','BSI VA':'bsi' };
+  tbody.innerHTML = diffs.map((t, i) => {
+    const diff = t.bank - t.system;
+    const jenis = diff !== 0 ? 'Selisih Nominal' : (t.status === 'Pending' ? 'Belum Settlement' : 'Lainnya');
+    const chCls = chMap[t.channel] || 'other';
+    const action = t.status === 'Match'
+      ? `<span class="td-muted" style="font-size:11px">Selesai</span>`
+      : `<button onclick="manualMatch('${day.isoDate}','${t.id}')" class="btn btn-sm btn-primary">Match Manual</button>`;
+    return `
+      <tr class="row-danger">
+        <td class="td-center td-muted">${i+1}</td>
+        <td><div class="td-trx">${t.id}</div><div class="td-subtext">${t.va}</div></td>
+        <td class="td-bold">${t.school}</td>
+        <td><span class="channel-tag ${chCls}">${t.channel || '—'}</span></td>
+        <td class="td-right td-bold">${fmt(t.bank)}</td>
+        <td class="td-right td-bold">${fmt(t.system)}</td>
+        <td class="td-right td-danger">${diff === 0 ? 'Rp 0' : fmtDiff(diff)}</td>
+        <td style="font-size:12px;color:var(--slate-600)">${jenis}</td>
+        <td style="font-size:12px;color:var(--slate-500);min-width:180px">${t.note || '—'}</td>
+        <td class="td-center">${statusBadge(t.status)}</td>
+        <td class="td-right">${action}</td>
+      </tr>`;
+  }).join('');
+  if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 /* ---- Open drill-down ---- */
 function openReconDetail(isoDate) {
   _currentReconDate   = isoDate;
   _detailStatusFilter = 'Semua';
+  _detailTab          = 'transaksi';
   document.getElementById('detail-search').value = '';
   document.getElementById('recon-daily-view').style.display  = 'none';
   document.getElementById('recon-detail-view').style.display = 'block';
 
   const day = reconData.find(d => d.isoDate === isoDate);
   document.getElementById('recon-detail-title').textContent = `Detail Transaksi Rekonsiliasi — ${day.displayDate}`;
+  // reset to transaksi tab
+  document.querySelectorAll('.detail-tab').forEach(b => b.classList.toggle('active', b.dataset.dtab === 'transaksi'));
+  const tTx = document.getElementById('detail-tab-transaksi');
+  const tDf = document.getElementById('detail-tab-perbedaan');
+  if (tTx) tTx.style.display = '';
+  if (tDf) tDf.style.display = 'none';
   _syncDetailPills();
   renderDetailTable();
   if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -654,6 +804,7 @@ function approveManualMatch() {
   trx.note   = `Match Manual — ${note}`;
   closeMatchModal();
   renderDetailTable();
+  if (_detailTab === 'perbedaan') renderDiffTable();
   showToast(`Transaksi ${trx.id} (${trx.school}) berhasil di-approve & Match.`, 'emerald');
 }
 
