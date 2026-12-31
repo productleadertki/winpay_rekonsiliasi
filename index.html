@@ -1317,6 +1317,61 @@
 
       </section>
 
+
+<!-- Fee Checklist Section -->
+<div class="card" style="margin-top:24px">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Tarik Fee Sekolah</div>
+      <div class="card-subtitle">Pilih sekolah dan klik "Tarik Semua"</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="select-all-schools" onclick="toggleAllSchools()"></th>
+          <th>Sekolah</th>
+          <th>Channel</th>
+          <th class="right">Fee Sekolah</th>
+          <th class="right">Action</th>
+        </tr>
+      </thead>
+      <tbody id="schools-checklist">
+        <tr>
+          <td><input type="checkbox" class="school-check" value="SMA Negeri 1 Semarang" checked></td>
+          <td>SMA Negeri 1 Semarang</td>
+          <td>BRIVA</td>
+          <td>Rp 500</td>
+          <td><button class="btn btn-sm btn-primary" onclick="tarikSemuanya()">Tarik Semua</button></td>
+        </tr>
+        <tr>
+          <td><input type="checkbox" class="school-check" value="SMK Telkom Jakarta" checked></td>
+          <td>SMK Telkom Jakarta</td>
+          <td>BNI VA</td>
+          <td>Rp 0</td>
+          <td><button class="btn btn-sm btn-primary" onclick="tarikSemuanya()">Tarik Semua</button></td>
+        </tr>
+        <tr>
+          <td><input type="checkbox" class="school-check" value="SMA Kristen Petra 1" checked></td>
+          <td>SMA Kristen Petra 1</td>
+          <td>BCA VA</td>
+          <td>Rp 0</td>
+          <td><button class="btn btn-sm btn-primary" onclick="tarikSemuanya()">Tarik Semua</button></td>
+        </tr>
+        <tr>
+          <td><input type="checkbox" class="school-check" value="SMPN 1 Yogyakarta" checked></td>
+          <td>SMPN 1 Yogyakarta</td>
+          <td>BSI VA</td>
+          <td>Rp 0</td>
+          <td><button class="btn btn-sm btn-primary" onclick="tarikSemuanya()">Tarik Semua</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div id="tarik-result" style="margin-top:10px; font-size:12px; color:var(--slate-500)"></div>
+</div>
+
       <!-- =====================================================
            TAB: DATA MASTER
            ===================================================== -->
@@ -1841,4 +1896,27 @@
 
 <script src="app.js"></script>
 </body>
+
+<script>
+function toggleAllSchools() {
+  const checkboxes = document.querySelectorAll('.school-check');
+  const allChecked = checkboxes.length > 0 && checkboxes.length === checkboxes.filter(cb => cb.checked).length;
+  checkboxes.forEach(cb => cb.checked = !allChecked);
+  const resultDiv = document.getElementById('tarik-result');
+  if (allChecked) {
+    tarikSemuanya();
+  } else {
+    tarikSemuanya();
+  }
+}
+
+function tarikSemuanya() {
+  const checked = document.querySelectorAll('.school-check:checked');
+  const names = Array.from(checked).map(cb => cb.nextSibling.textContent.trim());
+  const msg = checked.length > 0 ? `Sedang menarik fee untuk: ${names.join(', ')}` : 'Tidak ada sekolah yang dipilih';
+  showToast(msg, allChecked ? 'emerald' : 'slate');
+}
+
+document.getElementById('select-all-schools').addEventListener('change', toggleAllSchools);
+</script>
 </html>
