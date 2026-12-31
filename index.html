@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EduPay VA v002 — Sistem Rekonsiliasi Keuangan Sekolah</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=002">
   <!-- Lucide Icons (SVG icons only, no CSS framework) -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <!-- Chart.js for dashboard chart -->
@@ -2342,8 +2342,21 @@
   <span id="toast-msg"></span>
 </div>
 
-<script src="lib.js"></script>
-<script src="state.js"></script>
-<script src="app.js"></script>
+<script src="lib.js?v=002"></script>
+<script src="state.js?v=002"></script>
+<script src="app.js?v=002"></script>
+<script>
+/* Jika inisialisasi gagal (mis. file lama masih di cache), tampilkan pesan, bukan halaman kosong. */
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    var ok = typeof Lib !== 'undefined' && typeof STATE !== 'undefined' && document.querySelector('.tab-section.active');
+    if (ok) return;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;padding:12px 16px;border-radius:6px;font:13px system-ui;max-width:520px';
+    d.innerHTML = '<b>Aplikasi gagal dimuat.</b> Tekan Ctrl+F5 untuk memuat ulang tanpa cache. Bila masih gagal, hapus data situs (localStorage) lalu muat ulang.';
+    document.body.appendChild(d);
+  }, 800);
+});
+</script>
 </body>
 </html>
