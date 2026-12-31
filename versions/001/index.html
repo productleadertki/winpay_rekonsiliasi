@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EduPay VA — Sistem Rekonsiliasi Keuangan Sekolah</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Lucide Icons (SVG icons only, no CSS framework) -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- Chart.js for dashboard chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>if (sessionStorage.getItem('rekon_auth') !== '1') document.documentElement.classList.add('locked');</script>
+</head>
+<body>
+
+  <!-- ===== Login ===== -->
+  <div id="login-screen">
+    <form class="login-card" onsubmit="submitLogin(event)" autocomplete="off">
+      <div class="login-brand">
+        <div class="brand-icon"><i data-lucide="landmark"></i></div>
+        <div>
+          <div class="login-title">EduPay <span>VA</span></div>
+          <div class="login-sub">School Finance Hub — Rekonsiliasi</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="login-user">Username</label>
+        <input class="form-field" id="login-user" type="text" placeholder="Masukkan username" autocomplete="username" autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="login-pass">Password</label>
+        <div class="login-pass-wrap">
+          <input class="form-field" id="login-pass" type="password" placeholder="Masukkan password" autocomplete="current-password">
+          <button type="button" class="login-eye" onclick="toggleLoginPass()" title="Tampilkan / sembunyikan"><i data-lucide="eye"></i></button>
+        </div>
+      </div>
+      <div class="login-error" id="login-error"></div>
+      <button type="submit" class="btn btn-primary login-submit"><i data-lucide="log-in"></i><span>Masuk</span></button>
+      <div class="login-hint">Demo — default: <code>admin</code> / <code>admin</code></div>
+    </form>
+  </div>
+
+<div class="app">
+
+  <!-- ===== Mobile Sidebar Overlay ===== -->
+  <div id="sidebar-overlay" class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+
+  <!-- ===== Sidebar ===== -->
+  <aside id="sidebar" class="sidebar">
+
+    <!-- Logo -->
+    <div class="sidebar-logo">
+      <div class="brand-row">
+        <div class="brand-icon">
+          <i data-lucide="landmark"></i>
+        </div>
+        <div>
+          <div class="brand-name">EduPay <span>VA</span></div>
+          <div class="brand-tagline">School Finance Hub</div>
+        </div>
+      </div>
+      <button class="sidebar-close-btn" onclick="toggleSidebar(false)">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+
+    <!-- Nav -->
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu Utama</div>
+
+      <button class="nav-btn" data-tab="dashboard" onclick="switchTab('dashboard')">
+        <i data-lucide="layout-dashboard"></i>
+        <span>Dashboard</span>
+      </button>
+
+      <button class="nav-btn" data-tab="sekolah" onclick="switchTab('sekolah')">
+        <i data-lucide="school"></i>
+        <span>Data Sekolah</span>
+        <span class="nav-badge muted">142</span>
+      </button>
+
+      <button class="nav-btn" data-tab="transaksi" onclick="switchTab('transaksi')">
+        <i data-lucide="arrow-left-right"></i>
+        <span>Data Transaksi</span>
+      </button>
+
+      <div class="nav-section-label">Operasional &amp; Fee</div>
+
+      <button class="nav-btn" data-tab="rekonsiliasi" onclick="switchTab('rekonsiliasi')">
+        <i data-lucide="git-compare"></i>
+        <span>Rekonsiliasi</span>
+        <span class="nav-badge danger">5</span>
+      </button>
+
+      <button class="nav-btn" data-tab="feeva" onclick="switchTab('feeva')">
+        <i data-lucide="receipt"></i>
+        <span>Data Fee VA</span>
+      </button>
+
+      <button class="nav-btn" data-tab="upload" onclick="switchTab('upload')">
+        <i data-lucide="database"></i>
+        <span>Data Master</span>
+      </button>
+
+      <div class="nav-section-label">Kontrol</div>
+
+      <button class="nav-btn" data-tab="audit" onclick="switchTab('audit')">
+        <i data-lucide="shield-check"></i>
+        <span>Audit</span>
+      </button>
+    </nav>
+
+    <!-- Status footer -->
+    <div class="sidebar-status">
+      <div class="status-row">
+        <div class="ping-wrap"></div>
+        <span class="status-label">Host-to-Host Bank Aktif</span>
+      </div>
+      <div class="status-banks">BRI • BNI • Mandiri • BCA • BSI</div>
+    </div>
+  </aside>
+
+  <!-- ===== Main Wrapper ===== -->
+  <div class="main-wrapper">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" onclick="toggleSidebar()">
+          <i data-lucide="menu"></i>
+        </button>
+        <div>
+          <div id="page-title" class="page-title">Dashboard Ringkasan</div>
+          <div id="page-subtitle" class="page-subtitle">Monitoring real-time saldo, transaksi, dan rekonsiliasi VA</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Search -->
+        <div class="topbar-search">
+          <i data-lucide="search"></i>
+          <input type="text" placeholder="Cari sekolah, VA, atau ID trx...">
+        </div>
+
+        <!-- Notification -->
+        <button class="notif-btn" onclick="showToast('Terdapat 5 data sekolah tidak match yang memerlukan pengecekan segera.','amber')">
+          <i data-lucide="bell"></i>
+          <span class="notif-dot"></span>
+        </button>
+
+        <div class="divider-v"></div>
+
+        <!-- Admin -->
+        <div class="admin-profile">
+          <img class="admin-avatar" src="https://placehold.co/80x80/4f46e5/ffffff?text=AR" alt="Admin">
+          <div>
+            <div class="admin-name">Arief Rahman</div>
+            <div class="admin-role">Super Admin</div>
+          </div>
+          <div class="admin-chevron"><i data-lucide="chevron-down"></i></div>
+        </div>
+        <button class="notif-btn" title="Keluar" onclick="logout()"><i data-lucide="log-out"></i></button>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <main class="page-content">
+
+      <!-- =====================================================
+           TAB: DASHBOARD
+           ===================================================== -->
+      <section id="tab-dashboard" class="tab-section space-y">
+
+        <!-- METRIC STRIP — 5 key numbers, one row, no decoration -->
+        <div class="ent-metric-strip">
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total Saldo</div>
+            <div class="ent-metric-value">Rp 4.825.450.000</div>
+            <div class="ent-metric-delta up">▲ +8.4% vs bulan lalu</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Penerimaan Hari Ini</div>
+            <div class="ent-metric-value">Rp 342.150.000</div>
+            <div class="ent-metric-delta">1.240 transaksi masuk · 29 Des 2026</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Disbursement Hari Ini</div>
+            <div class="ent-metric-value">Rp 118.600.000</div>
+            <div class="ent-metric-delta">18 transaksi keluar</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Jumlah Transaksi</div>
+            <div class="ent-metric-value">1.258 <span class="ent-metric-unit">trx</span></div>
+            <div class="ent-metric-delta">↑ 1.240 masuk · ↓ 18 keluar</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total Cashback</div>
+            <div class="ent-metric-value">Rp 15.780.000</div>
+            <div class="ent-metric-delta">dari 28.410 trx · Des 2026</div>
+          </div>
+        </div>
+
+        <!-- POOLING RECONCILIATION — 4-col summary -->
+        <div class="ent-pool">
+          <div class="ent-pool-head">
+            <span class="ent-pool-title">Selisih dengan Pooling Utama</span>
+            <span class="badge success" style="font-size:10px"><span class="badge-dot"></span>Dalam Batas Normal</span>
+          </div>
+          <div class="ent-pool-grid">
+            <div class="ent-pool-item">
+              <div class="ent-pool-label">Saldo Pooling Utama</div>
+              <div class="ent-pool-value">Rp 5.100.000.000</div>
+              <div class="ent-pool-sub">Rekening induk aktif · per 29 Des 2026</div>
+            </div>
+            <div class="ent-pool-item">
+              <div class="ent-pool-label">Total Penerimaan VA</div>
+              <div class="ent-pool-value">Rp 4.825.450.000</div>
+              <div class="ent-pool-sub">Akumulasi 142 sekolah aktif</div>
+            </div>
+            <div class="ent-pool-item">
+              <div class="ent-pool-label">Selisih dengan Pooling</div>
+              <div class="ent-pool-value diff">Rp 274.550.000</div>
+              <div class="ent-pool-sub">+5.69% di atas VA terkumpul</div>
+            </div>
+            <div class="ent-pool-item">
+              <div class="ent-pool-label">Threshold</div>
+              <div class="ent-pool-value">Rp 500.000.000</div>
+              <div class="ent-pool-sub">Batas selisih yang ditoleransi</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FEE VA BY CHANNEL — table with inline bars (replaces pie) -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Distribusi Fee VA per Channel Bank</div>
+              <div class="card-subtitle">Akumulasi nominal &amp; jumlah transaksi bulan ini per channel pembayaran VA</div>
+            </div>
+            <span style="font-size:11px;color:var(--slate-500)">Desember 2026 · Total Rp 84.520.000</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table ent-channel-table">
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th class="right">Transaksi</th>
+                  <th class="right">Nominal Fee</th>
+                  <th style="width:34%">Proporsi</th>
+                  <th class="right">%</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="channel-tag bri">BRIVA</span> <span class="td-muted">BRI Virtual Account</span></td>
+                  <td class="td-right td-bold">10.420</td>
+                  <td class="td-right td-bold">Rp 26.050.000</td>
+                  <td><div class="ent-bar"><div class="ent-bar-fill" style="width:30.8%;background:#f59e0b"></div></div></td>
+                  <td class="td-right td-muted">30.8%</td>
+                </tr>
+                <tr>
+                  <td><span class="channel-tag bni">BNI VA</span> <span class="td-muted">BNI Virtual Account</span></td>
+                  <td class="td-right td-bold">6.150</td>
+                  <td class="td-right td-bold">Rp 18.450.000</td>
+                  <td><div class="ent-bar"><div class="ent-bar-fill" style="width:21.8%;background:#3b82f6"></div></div></td>
+                  <td class="td-right td-muted">21.8%</td>
+                </tr>
+                <tr>
+                  <td><span class="channel-tag mdr">Mandiri Bill</span> <span class="td-muted">Mandiri Bill Payment</span></td>
+                  <td class="td-right td-bold">5.240</td>
+                  <td class="td-right td-bold">Rp 18.340.000</td>
+                  <td><div class="ent-bar"><div class="ent-bar-fill" style="width:21.7%;background:#f97316"></div></div></td>
+                  <td class="td-right td-muted">21.7%</td>
+                </tr>
+                <tr>
+                  <td><span class="channel-tag bca">BCA VA</span> <span class="td-muted">BCA Virtual Account</span></td>
+                  <td class="td-right td-bold">4.100</td>
+                  <td class="td-right td-bold">Rp 15.580.000</td>
+                  <td><div class="ent-bar"><div class="ent-bar-fill" style="width:18.4%;background:#ec4899"></div></div></td>
+                  <td class="td-right td-muted">18.4%</td>
+                </tr>
+                <tr>
+                  <td><span class="channel-tag bsi">BSI VA</span> <span class="td-muted">BSI Virtual Account</span></td>
+                  <td class="td-right td-bold">2.500</td>
+                  <td class="td-right td-bold">Rp 6.100.000</td>
+                  <td><div class="ent-bar"><div class="ent-bar-fill" style="width:7.2%;background:#10b981"></div></div></td>
+                  <td class="td-right td-muted">7.2%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- BOTTOM: Two tables -->
+        <div class="grid-2">
+
+          <!-- Top 5 Transaksi -->
+          <div class="card" style="overflow:hidden">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Top 5 Transaksi Hari Ini</div>
+                <div class="card-subtitle">Nominal VA terbesar per 29 Des 2026</div>
+              </div>
+              <button class="btn-link indigo" onclick="switchTab('transaksi')">Lihat Semua</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Sekolah</th>
+                    <th class="right">Nominal</th>
+                    <th class="center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="td-bold">SMA Negeri 1 Semarang</td>
+                    <td class="td-right td-bold">Rp 45.500.000</td>
+                    <td class="td-center"><span class="badge success">Berhasil</span></td>
+                  </tr>
+                  <tr>
+                    <td class="td-bold">SMK Telkom Jakarta</td>
+                    <td class="td-right td-bold">Rp 38.250.000</td>
+                    <td class="td-center"><span class="badge success">Berhasil</span></td>
+                  </tr>
+                  <tr>
+                    <td class="td-bold">SMA Taruna Nusantara</td>
+                    <td class="td-right td-bold">Rp 32.000.000</td>
+                    <td class="td-center"><span class="badge success">Berhasil</span></td>
+                  </tr>
+                  <tr>
+                    <td class="td-bold">SMP Al-Azhar 14</td>
+                    <td class="td-right td-bold">Rp 27.800.000</td>
+                    <td class="td-center"><span class="badge warning">Pending</span></td>
+                  </tr>
+                  <tr>
+                    <td class="td-bold">MAN Insan Cendekia</td>
+                    <td class="td-right td-bold">Rp 21.450.000</td>
+                    <td class="td-center"><span class="badge success">Berhasil</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Top 5 Tidak Match -->
+          <div class="card" style="overflow:hidden">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Top 5 Sekolah Tidak Match</div>
+                <div class="card-subtitle">Perlu segera dilakukan pengecekan rekonsiliasi</div>
+              </div>
+              <button class="btn-link rose" onclick="switchTab('rekonsiliasi')">Cek Rekonsiliasi</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Sekolah</th>
+                    <th class="right">Selisih</th>
+                    <th class="center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="row-danger">
+                    <td class="td-bold">SMK Negeri 2 Bandung</td>
+                    <td class="td-right td-danger">-Rp 4.500.000</td>
+                    <td class="td-center"><span class="badge danger">Tidak Match</span></td>
+                  </tr>
+                  <tr class="row-danger">
+                    <td class="td-bold">SMA Kristen Petra 1</td>
+                    <td class="td-right td-danger">+Rp 1.850.000</td>
+                    <td class="td-center"><span class="badge danger">Tidak Match</span></td>
+                  </tr>
+                  <tr class="row-danger">
+                    <td class="td-bold">SDN Menteng 01 Pagi</td>
+                    <td class="td-right td-danger">-Rp 950.000</td>
+                    <td class="td-center"><span class="badge danger">Tidak Match</span></td>
+                  </tr>
+                  <tr class="row-danger">
+                    <td class="td-bold">SMPN 1 Yogyakarta</td>
+                    <td class="td-right td-danger">-Rp 650.000</td>
+                    <td class="td-center"><span class="badge danger">Tidak Match</span></td>
+                  </tr>
+                  <tr class="row-danger">
+                    <td class="td-bold">SMK Muhammadiyah 1</td>
+                    <td class="td-right td-danger">-Rp 400.000</td>
+                    <td class="td-center"><span class="badge danger">Tidak Match</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB: DATA SEKOLAH
+           ===================================================== -->
+      <section id="tab-sekolah" class="tab-section space-y">
+
+        <!-- METRIC STRIP -->
+        <div class="ent-metric-strip">
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total Sekolah</div>
+            <div class="ent-metric-value">142</div>
+            <div class="ent-metric-delta">terdaftar di sistem</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total VA Aktif</div>
+            <div class="ent-metric-value">12.480</div>
+            <div class="ent-metric-delta">virtual account aktif</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Channel Aktif</div>
+            <div class="ent-metric-value">5</div>
+            <div class="ent-metric-delta">BRI · BNI · Mandiri · BCA · BSI</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Biaya Admin Rata-rata</div>
+            <div class="ent-metric-value">Rp 2.500</div>
+            <div class="ent-metric-delta">per transaksi</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Terakhir Diperbarui</div>
+            <div class="ent-metric-value">29 Des 2026</div>
+            <div class="ent-metric-delta">08:15 WIB</div>
+          </div>
+        </div>
+
+
+        <!-- Filter bar -->
+        <div class="filter-bar">
+          <div class="filter-group">
+            <div class="search-wrap" style="max-width:280px;flex:1">
+              <i data-lucide="search"></i>
+              <input class="form-input" id="filter-sekolah-q" type="text"
+                placeholder="Cari nama atau kode sekolah..."
+                oninput="filterSekolahTable()" style="width:100%">
+            </div>
+            <select class="form-select" id="filter-sekolah-st" onchange="filterSekolahTable()">
+              <option value="">Semua Status</option>
+              <option value="Match">Match</option>
+              <option value="Tidak Match">Tidak Match</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="toggleModal('modal-tambah-sekolah',true)">
+            <i data-lucide="plus"></i> Tambah Sekolah
+          </button>
+        </div>
+
+        <!-- Table -->
+        <div class="card" style="overflow:hidden">
+          <div class="table-wrap">
+            <table class="data-table" id="table-sekolah">
+              <thead>
+                <tr>
+                  <th>Kode Sekolah</th>
+                  <th>Kode Biller</th>
+                  <th>Nama Sekolah</th>
+                  <th>Kota / Kabupaten</th>
+                  <th>No. Rekening Induk</th>
+                  <th class="center">Total VA Aktif</th>
+                  <th class="right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="td-code">SCH-001</td>
+                  <td class="td-code" style="color:var(--emerald-700)">BLR-88001</td>
+                  <td class="td-bold">SMA Negeri 1 Semarang</td>
+                  <td>Kota Semarang</td>
+                  <td class="td-mono">BRI • 0083-01-002918-30-4</td>
+                  <td class="td-center td-bold">1.120</td>
+                  <td class="td-right">
+                    <div class="td-actions">
+                      <button class="action-btn view" onclick="viewSekolah({kode:'SCH-001',biller:'BLR-88001',nama:'SMA Negeri 1 Semarang',kota:'Kota Semarang',bank:'BRI',rekening:'0083-01-002918-30-4',channels:['BRI']})"><i data-lucide="eye"></i></button>
+                      <button class="action-btn edit" onclick="openEditSekolah({kode:'SCH-001',biller:'BLR-88001',nama:'SMA Negeri 1 Semarang',kota:'Kota Semarang',bank:'BRI',rekening:'0083-01-002918-30-4'})"><i data-lucide="edit-3"></i></button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="td-code">SCH-042</td>
+                  <td class="td-code" style="color:var(--emerald-700)">BLR-88042</td>
+                  <td class="td-bold">SMK Negeri 2 Bandung</td>
+                  <td>Kota Bandung</td>
+                  <td class="td-mono">BNI • 0912837465</td>
+                  <td class="td-center td-bold">985</td>
+                  <td class="td-right">
+                    <div class="td-actions">
+                      <button class="action-btn view" onclick="viewSekolah({kode:'SCH-042',biller:'BLR-88042',nama:'SMK Negeri 2 Bandung',kota:'Kota Bandung',bank:'BNI',rekening:'0912837465',channels:['BNI']})"><i data-lucide="eye"></i></button>
+                      <button class="action-btn edit" onclick="openEditSekolah({kode:'SCH-042',biller:'BLR-88042',nama:'SMK Negeri 2 Bandung',kota:'Kota Bandung',bank:'BNI',rekening:'0912837465'})"><i data-lucide="edit-3"></i></button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="td-code">SCH-019</td>
+                  <td class="td-code" style="color:var(--emerald-700)">BLR-88019</td>
+                  <td class="td-bold">SMA Kristen Petra 1</td>
+                  <td>Kota Surabaya</td>
+                  <td class="td-mono">BCA • 4680912341</td>
+                  <td class="td-center td-bold">840</td>
+                  <td class="td-right">
+                    <div class="td-actions">
+                      <button class="action-btn view" onclick="viewSekolah({kode:'SCH-019',biller:'BLR-88019',nama:'SMA Kristen Petra 1',kota:'Kota Surabaya',bank:'BCA',rekening:'4680912341',channels:['BCA']})"><i data-lucide="eye"></i></button>
+                      <button class="action-btn edit" onclick="openEditSekolah({kode:'SCH-019',biller:'BLR-88019',nama:'SMA Kristen Petra 1',kota:'Kota Surabaya',bank:'BCA',rekening:'4680912341'})"><i data-lucide="edit-3"></i></button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="td-code">SCH-055</td>
+                  <td class="td-code" style="color:var(--emerald-700)">BLR-88055</td>
+                  <td class="td-bold">SMK Telkom Jakarta</td>
+                  <td>Jakarta Barat</td>
+                  <td class="td-mono">Mandiri • 123000984122</td>
+                  <td class="td-center td-bold">1.350</td>
+                  <td class="td-right">
+                    <div class="td-actions">
+                      <button class="action-btn view" onclick="viewSekolah({kode:'SCH-055',biller:'BLR-88055',nama:'SMK Telkom Jakarta',kota:'Jakarta Barat',bank:'Mandiri',rekening:'123000984122',channels:['Mandiri','BNI']})"><i data-lucide="eye"></i></button>
+                      <button class="action-btn edit" onclick="openEditSekolah({kode:'SCH-055',biller:'BLR-88055',nama:'SMK Telkom Jakarta',kota:'Jakarta Barat',bank:'Mandiri',rekening:'123000984122'})"><i data-lucide="edit-3"></i></button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="td-code">SCH-088</td>
+                  <td class="td-code" style="color:var(--emerald-700)">BLR-88088</td>
+                  <td class="td-bold">SMPN 1 Yogyakarta</td>
+                  <td>Kota Yogyakarta</td>
+                  <td class="td-mono">BSI • 7102938475</td>
+                  <td class="td-center td-bold">720</td>
+                  <td class="td-right">
+                    <div class="td-actions">
+                      <button class="action-btn view" onclick="viewSekolah({kode:'SCH-088',biller:'BLR-88088',nama:'SMPN 1 Yogyakarta',kota:'Kota Yogyakarta',bank:'BSI',rekening:'7102938475',channels:['BSI']})"><i data-lucide="eye"></i></button>
+                      <button class="action-btn edit" onclick="openEditSekolah({kode:'SCH-088',biller:'BLR-88088',nama:'SMPN 1 Yogyakarta',kota:'Kota Yogyakarta',bank:'BSI',rekening:'7102938475'})"><i data-lucide="edit-3"></i></button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB: DATA TRANSAKSI
+           ===================================================== -->
+      <section id="tab-transaksi" class="tab-section space-y">
+
+        <!-- METRIC STRIP -->
+        <div class="ent-metric-strip">
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total Transaksi Hari Ini</div>
+            <div class="ent-metric-value">1.258 <span class="ent-metric-unit">trx</span></div>
+            <div class="ent-metric-delta">29 Des 2026</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Kredit (Uang Masuk)</div>
+            <div class="ent-metric-value">Rp 342.150.000</div>
+            <div class="ent-metric-delta">1.240 transaksi masuk</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Debit (Uang Keluar)</div>
+            <div class="ent-metric-value">Rp 118.600.000</div>
+            <div class="ent-metric-delta">18 transaksi keluar</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total Fee VA</div>
+            <div class="ent-metric-value">Rp 3.720.000</div>
+            <div class="ent-metric-delta">rata-rata Rp 3.000 / trx</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Tingkat Keberhasilan</div>
+            <div class="ent-metric-value" style="color:#166534">98.4%</div>
+            <div class="ent-metric-delta">1.238 dari 1.258 berhasil</div>
+          </div>
+        </div>
+
+
+        <!-- Filter bar -->
+        <div class="filter-bar">
+          <div class="filter-group" style="flex-wrap:wrap">
+            <input class="form-input" type="date" id="filter-trx-date" value="2026-12-29" onchange="filterTransaksi()" style="min-width:140px">
+            <div class="search-wrap" style="min-width:160px;flex:1">
+              <i data-lucide="search"></i>
+              <input class="form-input" id="filter-trx-school" type="text"
+                placeholder="Cari nama sekolah..." oninput="filterTransaksi()" style="width:100%">
+            </div>
+            <select class="form-select" id="filter-trx-jenis" onchange="filterTransaksi()">
+              <option value="">Semua Jenis</option>
+              <option value="Kredit">Kredit</option>
+              <option value="Debit">Debit</option>
+            </select>
+            <select class="form-select" id="filter-trx-status" onchange="filterTransaksi()">
+              <option value="">Semua Status</option>
+              <option value="Berhasil">Berhasil</option>
+              <option value="Pending">Pending</option>
+              <option value="Gagal">Gagal</option>
+            </select>
+          </div>
+          <button class="btn btn-dark" onclick="showToast('Data transaksi berhasil diekspor ke Excel (.xlsx)','emerald')">
+            <i data-lucide="download"></i> Export Laporan
+          </button>
+        </div>
+
+        <!-- Table -->
+        <div class="card" style="overflow:hidden">
+          <div class="table-wrap">
+            <table class="data-table" id="table-transaksi">
+              <thead>
+                <tr>
+                  <th>ID Transaksi</th>
+                  <th>Tanggal &amp; Waktu</th>
+                  <th>Nama Sekolah</th>
+                  <th>Nomor VA</th>
+                  <th>Nama Akun</th>
+                  <th>Channel</th>
+                  <th class="center">Jenis</th>
+                  <th class="right">Nominal</th>
+                  <th class="right">Fee VA</th>
+                  <th class="center">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="td-trx">TRX-20261229-001</td>
+                  <td class="td-muted">29 Des 2026, 11:42</td>
+                  <td class="td-bold">SMA Negeri 1 Semarang</td>
+                  <td class="td-mono">8801202600192</td>
+                  <td class="td-muted" style="white-space:nowrap">VA SPP SMAN 1 SMG</td>
+                  <td><span class="channel-tag bri">BRIVA</span></td>
+                  <td class="td-center"><span class="type-tag kredit">Kredit</span></td>
+                  <td class="td-right td-bold">Rp 45.500.000</td>
+                  <td class="td-right td-muted">Rp 3.500</td>
+                  <td class="td-center"><span class="badge success">Berhasil</span></td>
+                </tr>
+                <tr>
+                  <td class="td-trx">TRX-20261229-002</td>
+                  <td class="td-muted">29 Des 2026, 10:55</td>
+                  <td class="td-bold">SMK Telkom Jakarta</td>
+                  <td class="td-mono">8801202600411</td>
+                  <td class="td-muted" style="white-space:nowrap">VA SPP TELKOM JKT</td>
+                  <td><span class="channel-tag bni">BNI VA</span></td>
+                  <td class="td-center"><span class="type-tag debit">Debit</span></td>
+                  <td class="td-right td-bold td-danger">-Rp 15.000.000</td>
+                  <td class="td-right td-muted">Rp 2.500</td>
+                  <td class="td-center"><span class="badge success">Berhasil</span></td>
+                </tr>
+                <tr>
+                  <td class="td-trx">TRX-20261229-003</td>
+                  <td class="td-muted">29 Des 2026, 09:12</td>
+                  <td class="td-bold">SMP Al-Azhar 14</td>
+                  <td class="td-mono">8801202600329</td>
+                  <td class="td-muted" style="white-space:nowrap">VA Uang Pangkal AL-14</td>
+                  <td><span class="channel-tag mdr">Mandiri Bill</span></td>
+                  <td class="td-center"><span class="type-tag kredit">Kredit</span></td>
+                  <td class="td-right td-bold">Rp 27.800.000</td>
+                  <td class="td-right td-muted">Rp 3.500</td>
+                  <td class="td-center"><span class="badge warning">Pending</span></td>
+                </tr>
+                <tr>
+                  <td class="td-trx">TRX-20261229-004</td>
+                  <td class="td-muted">29 Des 2026, 08:20</td>
+                  <td class="td-bold">SDN Menteng 01 Pagi</td>
+                  <td class="td-mono">8801202600991</td>
+                  <td class="td-muted" style="white-space:nowrap">VA Komite MENTENG 01</td>
+                  <td><span class="channel-tag bca">BCA VA</span></td>
+                  <td class="td-center"><span class="type-tag kredit">Kredit</span></td>
+                  <td class="td-right td-bold">Rp 1.250.000</td>
+                  <td class="td-right td-muted">Rp 2.500</td>
+                  <td class="td-center"><span class="badge danger">Gagal</span></td>
+                </tr>
+                <tr>
+                  <td class="td-trx">TRX-20261229-005</td>
+                  <td class="td-muted">29 Des 2026, 07:50</td>
+                  <td class="td-bold">MAN Insan Cendekia</td>
+                  <td class="td-mono">8801202600705</td>
+                  <td class="td-muted" style="white-space:nowrap">VA Asrama MAN IC</td>
+                  <td><span class="channel-tag bsi">BSI VA</span></td>
+                  <td class="td-center"><span class="type-tag kredit">Kredit</span></td>
+                  <td class="td-right td-bold">Rp 21.450.000</td>
+                  <td class="td-right td-muted">Rp 2.500</td>
+                  <td class="td-center"><span class="badge success">Berhasil</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB: REKONSILIASI
+           ===================================================== -->
+      <section id="tab-rekonsiliasi" class="tab-section">
+
+        <!-- Sub-tab Navigation -->
+        <div class="recon-tabs">
+          <button class="recon-tab active" data-tab="rekonsiliasi" onclick="switchReconTab('rekonsiliasi')">
+            <i data-lucide="git-compare"></i> Rekonsiliasi
+          </button>
+          <button class="recon-tab" data-tab="pendataan" onclick="switchReconTab('pendataan')">
+            <i data-lucide="file-text"></i> Pendataan
+          </button>
+          <button class="recon-tab" data-tab="fee-disbursement" onclick="switchReconTab('fee-disbursement')">
+            <i data-lucide="wallet"></i> Fee Disbursement
+          </button>
+        </div>
+
+        <!-- SUB: REKONSILIASI (existing content) -->
+        <div id="recon-sub-rekonsiliasi" class="recon-sub space-y">
+
+        <!-- VIEW 0: BATCH (Month-Year) -->
+        <div id="recon-batch-view" class="space-y">
+
+          <!-- PSP auto vs Client upload info bar -->
+          <div class="filter-bar">
+            <div style="display:flex;align-items:center;gap:20px;flex:1;flex-wrap:wrap">
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--slate-500);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Data PSP</div>
+                <span class="psp-auto-badge"><i data-lucide="zap"></i> Otomatis via H2H</span>
+              </div>
+              <div style="width:1px;height:40px;background:var(--slate-200);flex-shrink:0"></div>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--slate-500);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Data Client / Partner</div>
+                <span style="font-size:12px;color:var(--slate-600)">Upload per tanggal di halaman <strong>Rekonsiliasi Harian</strong></span>
+              </div>
+            </div>
+            <select class="form-select" id="batch-filter-year" onchange="filterBatchRecon()">
+              <option value="">Semua Tahun</option>
+              <option value="2026" selected>2026</option>
+            </select>
+            <select class="form-select" id="batch-filter-status" onchange="filterBatchRecon()">
+              <option value="">Semua Status</option>
+              <option>Match</option>
+              <option>Perlu Cek</option>
+              <option>Tidak Match</option>
+            </select>
+          </div>
+
+          <!-- Process state tabs: Belum / Sudah diproses -->
+          <div class="card" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div class="proc-tabs" id="batch-proc-tabs">
+              <button class="proc-tab active" data-proc="all" onclick="setBatchProc('all')">
+                Semua <span class="proc-count" id="proc-count-all">0</span>
+              </button>
+              <button class="proc-tab" data-proc="belum" onclick="setBatchProc('belum')">
+                Belum Diproses <span class="proc-count" id="proc-count-belum">0</span>
+              </button>
+              <button class="proc-tab" data-proc="sudah" onclick="setBatchProc('sudah')">
+                Sudah Diproses <span class="proc-count" id="proc-count-sudah">0</span>
+              </button>
+            </div>
+            <span style="font-size:11px;color:var(--slate-500)">
+              Status proses rekonsiliasi per periode bulanan
+            </span>
+          </div>
+
+          <!-- Batch table -->
+          <div class="card" style="overflow:hidden">
+            <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div class="card-title">Rekonsiliasi — Ringkasan Per Bulan</div>
+                <div class="card-subtitle">Klik baris atau <strong>Lihat Detail</strong> untuk membuka rekonsiliasi harian per bulan</div>
+              </div>
+              <!-- Inline status strip -->
+              <div style="display:flex;align-items:center;gap:16px;font-size:11px;color:var(--slate-500)">
+                <span style="display:flex;align-items:center;gap:5px">
+                  <span style="width:8px;height:8px;border-radius:2px;background:#166534;flex-shrink:0"></span>
+                  <span id="batch-count-match" style="font-weight:700;color:#166534">—</span> Match
+                </span>
+                <span style="display:flex;align-items:center;gap:5px">
+                  <span style="width:8px;height:8px;border-radius:2px;background:#92400e;flex-shrink:0"></span>
+                  <span id="batch-count-cek" style="font-weight:700;color:#92400e">—</span> Perlu Cek
+                </span>
+                <span style="display:flex;align-items:center;gap:5px">
+                  <span style="width:8px;height:8px;border-radius:2px;background:#991b1b;flex-shrink:0"></span>
+                  <span id="batch-count-unmatch" style="font-weight:700;color:#991b1b">—</span> Tidak Match
+                </span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tahun</th>
+                    <th>Bulan</th>
+                    <th class="center">Total Transaksi PSP</th>
+                    <th class="right">Nominal</th>
+                    <th class="center">Total Transaksi Partner</th>
+                    <th class="right">Nominal Transaksi</th>
+                    <th class="center">Status Rekonsiliasi</th>
+                    <th class="center">Status Proses</th>
+                    <th class="right">Lihat Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="recon-batch-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 1: Rekonsiliasi Harian -->
+        <div id="recon-daily-view" class="space-y" style="display:none">
+
+          <!-- Back to batch + title -->
+          <div>
+            <button class="back-btn" onclick="backToBatchRecon()">
+              <i data-lucide="arrow-left"></i> Kembali ke Ringkasan Bulanan
+            </button>
+            <div style="font-size:18px;font-weight:700;color:var(--slate-900);margin-top:4px">
+              Rekonsiliasi Harian — <span id="daily-batch-label" style="color:var(--indigo-600)"></span>
+            </div>
+          </div>
+
+          <!-- Summary strip -->
+          <div class="ent-metric-strip three">
+            <div class="ent-metric">
+              <div class="ent-metric-label">Total Hari Rekonsiliasi</div>
+              <div class="ent-metric-value"><span id="recon-total-days">—</span> <span class="ent-metric-unit">hari</span></div>
+              <div class="ent-metric-delta">dalam periode terpilih</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Hari Match</div>
+              <div class="ent-metric-value" style="color:#166534"><span id="recon-match-days">—</span> <span class="ent-metric-unit">hari</span></div>
+              <div class="ent-metric-delta">tidak ada selisih</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Hari Tidak Match / Selisih</div>
+              <div class="ent-metric-value" style="color:#991b1b"><span id="recon-unmatch-days">—</span> <span class="ent-metric-unit">hari</span></div>
+              <div class="ent-metric-delta">perlu pengecekan</div>
+            </div>
+          </div>
+
+          <!-- Filter bar -->
+          <div class="filter-bar">
+            <div class="filter-group">
+              <div class="filter-date-row">
+                <input class="form-input" type="date" id="recon-date-start" value="2026-12-25" onchange="filterDailyRecon()">
+                <span>s/d</span>
+                <input class="form-input" type="date" id="recon-date-end" value="2026-12-29" onchange="filterDailyRecon()">
+              </div>
+              <select class="form-select" id="recon-daily-status" onchange="filterDailyRecon()">
+                <option value="">Semua Status</option>
+                <option>Match</option>
+                <option>Perlu Cek</option>
+                <option>Tidak Match</option>
+              </select>
+              <div class="search-wrap" style="min-width:180px;flex:1">
+                <i data-lucide="search"></i>
+                <input class="form-input" id="recon-daily-search" type="text"
+                  placeholder="Cari tanggal..." oninput="filterDailyRecon()" style="width:100%">
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily table -->
+          <div class="card" style="overflow:hidden">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Rekonsiliasi Harian</div>
+                <div class="card-subtitle">Upload data partner per tanggal langsung di baris · klik <strong>Lihat Detail</strong> untuk memeriksa transaksi</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th class="center">Transaksi PSP</th>
+                    <th class="right">Total Nominal</th>
+                    <th class="center">Transaksi Partner</th>
+                    <th class="right">Nominal Partner</th>
+                    <th class="right">Selisih</th>
+                    <th class="center">Status Rekonsiliasi</th>
+                    <th class="center">Upload Partner</th>
+                    <th class="right">Lihat Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="recon-daily-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: Detail Drill-Down -->
+        <div id="recon-detail-view" class="space-y" style="display:none">
+
+          <!-- Header -->
+          <div class="section-top">
+            <div>
+              <button class="back-btn" onclick="backToDailyRecon()">
+                <i data-lucide="arrow-left"></i>
+                Kembali ke Rekonsiliasi Harian
+              </button>
+              <div id="recon-detail-title" class="section-title">Detail Transaksi Rekonsiliasi</div>
+            </div>
+            <button class="btn btn-dark" onclick="showToast('Berita acara rekonsiliasi berhasil diunduh (.pdf)','emerald')">
+              <i data-lucide="download"></i> Unduh Berita Acara
+            </button>
+          </div>
+
+          <!-- Summary strip -->
+          <!-- Summary strip -->
+          <div class="ent-metric-strip three">
+            <div class="ent-metric">
+              <div class="ent-metric-label">Total Nominal Bank</div>
+              <div class="ent-metric-value" id="detail-sum-bank">Rp 0</div>
+              <div class="ent-metric-delta">mutasi masuk dari bank</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Total Nominal Sistem</div>
+              <div class="ent-metric-value" id="detail-sum-system">Rp 0</div>
+              <div class="ent-metric-delta">tercatat di sistem</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Selisih Tanggal Ini</div>
+              <div class="ent-metric-value" style="color:#991b1b" id="detail-sum-diff">Rp 0</div>
+              <div class="ent-metric-delta">bank − sistem</div>
+            </div>
+          </div>
+
+          <!-- Detail view tabs: Transaksi | Detail Perbedaan -->
+          <div class="detail-tabs">
+            <button class="detail-tab active" data-dtab="transaksi" onclick="switchDetailTab('transaksi')">
+              <i data-lucide="list" style="width:14px;height:14px"></i> Transaksi
+            </button>
+            <button class="detail-tab" data-dtab="perbedaan" onclick="switchDetailTab('perbedaan')">
+              <i data-lucide="git-compare" style="width:14px;height:14px"></i> Detail Perbedaan
+            </button>
+          </div>
+
+          <!-- TAB: Transaksi (existing) -->
+          <div id="detail-tab-transaksi">
+
+          <!-- Filter pills + search -->
+          <div class="filter-bar">
+            <div class="pill-group">
+              <button class="detail-pill pill all"     data-filter="Semua"       onclick="filterDetail('Semua')">Semua</button>
+              <button class="detail-pill pill match"   data-filter="Match"       onclick="filterDetail('Match')">Match</button>
+              <button class="detail-pill pill unmatch" data-filter="Tidak Match" onclick="filterDetail('Tidak Match')">Tidak Match</button>
+              <button class="detail-pill pill pending" data-filter="Pending"     onclick="filterDetail('Pending')">Pending</button>
+            </div>
+            <div class="search-wrap" style="min-width:200px;flex:1;max-width:280px">
+              <i data-lucide="search"></i>
+              <input class="form-input" id="detail-search" type="text"
+                placeholder="Cari sekolah atau No. VA..." oninput="renderDetailTable()" style="width:100%">
+            </div>
+          </div>
+
+          <!-- Detail table -->
+          <div class="card" style="overflow:hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="center">No</th>
+                    <th>ID Referensi</th>
+                    <th>Nama Sekolah</th>
+                    <th>Nama Akun</th>
+                    <th>Channel</th>
+                    <th class="right">Nominal Transaksi</th>
+                    <th>ID Reff Partner</th>
+                    <th>Nama Akun</th>
+                    <th class="right">Nominal Transaksi</th>
+                    <th class="right">Selisih</th>
+                    <th class="center">Status</th>
+                    <th>Keterangan</th>
+                    <th class="right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="recon-detail-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          </div><!-- /detail-tab-transaksi -->
+
+          <!-- TAB: Detail Perbedaan -->
+          <div id="detail-tab-perbedaan" style="display:none">
+
+            <!-- Difference summary -->
+            <div class="diff-summary" id="diff-summary"></div>
+
+            <!-- Difference table -->
+            <div class="card" style="overflow:hidden">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Detail Perbedaan Transaksi</div>
+                  <div class="card-subtitle">Transaksi yang tidak match — selisih nominal, channel, dan penyebabnya</div>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th class="center">No</th>
+                      <th>ID Referensi</th>
+                      <th>Nama Sekolah</th>
+                      <th>Channel</th>
+                      <th class="right">Nominal Bank</th>
+                      <th class="right">Nominal Sistem</th>
+                      <th class="right">Selisih</th>
+                      <th>Jenis Perbedaan</th>
+                      <th>Penyebab</th>
+                      <th class="center">Status</th>
+                      <th class="right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recon-diff-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+          </div><!-- /detail-tab-perbedaan -->
+        </div>  <!-- /recon-sub-rekonsiliasi -->
+        </div>
+
+        <!-- SUB: PENDATAAN -->
+        <div id="recon-sub-pendataan" class="recon-sub hidden space-y">
+
+          <!-- METRIC STRIP -->
+          <div class="ent-metric-strip three">
+            <div class="ent-metric">
+              <div class="ent-metric-label">Total Data Tercatat</div>
+              <div class="ent-metric-value">5.067 <span class="ent-metric-unit">record</span></div>
+              <div class="ent-metric-delta">semua periode</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Pending Pendataan</div>
+              <div class="ent-metric-value" style="color:#92400e">12 <span class="ent-metric-unit">record</span></div>
+              <div class="ent-metric-delta">menunggu proses</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Selesai Didatakan</div>
+              <div class="ent-metric-value" style="color:#166534">5.055 <span class="ent-metric-unit">record</span></div>
+              <div class="ent-metric-delta">sudah tercatat</div>
+            </div>
+          </div>
+
+          <!-- PENDATAAN TABLE -->
+          <div class="card" style="overflow:hidden">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Data Pendataan Rekonsiliasi</div>
+                <div class="card-subtitle">Daftar data yang dicatat dari proses rekonsiliasi per sekolah</div>
+              </div>
+              <div class="filter-group" style="gap:8px">
+                <input class="form-input" type="date" value="2026-12-29" style="font-size:11px">
+                <select class="form-select" style="font-size:11px">
+                  <option>Semua Status</option>
+                  <option>Selesai</option>
+                  <option>Pending</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Sekolah</th>
+                    <th class="right">Total Trx</th>
+                    <th class="right">Total Nominal</th>
+                    <th class="right">Trx Match</th>
+                    <th class="right">Trx Pending</th>
+                    <th class="center">Status Pendataan</th>
+                    <th class="right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="td-muted">29 Des 2026</td>
+                    <td class="td-bold">SMA Negeri 1 Semarang</td>
+                    <td class="td-right td-bold">5</td>
+                    <td class="td-right td-bold">Rp 131.750.000</td>
+                    <td class="td-right td-success">4</td>
+                    <td class="td-right" style="color:#92400e;font-weight:600">1</td>
+                    <td class="td-center"><span class="badge warning">Pending</span></td>
+                    <td class="td-right"><button class="btn btn-sm" style="background:#eef2ff;color:#1e40af" onclick="showToast('Membuka detail pendataan','indigo')">Detail</button></td>
+                  </tr>
+                  <tr>
+                    <td class="td-muted">29 Des 2026</td>
+                    <td class="td-bold">SMK Telkom Jakarta</td>
+                    <td class="td-right td-bold">3</td>
+                    <td class="td-right td-bold">Rp 85.500.000</td>
+                    <td class="td-right td-success">3</td>
+                    <td class="td-right td-muted">0</td>
+                    <td class="td-center"><span class="badge success">Selesai</span></td>
+                    <td class="td-right"><button class="btn btn-sm" style="background:#eef2ff;color:#1e40af" onclick="showToast('Membuka detail pendataan','indigo')">Detail</button></td>
+                  </tr>
+                  <tr>
+                    <td class="td-muted">28 Des 2026</td>
+                    <td class="td-bold">SMK Negeri 2 Bandung</td>
+                    <td class="td-right td-bold">3</td>
+                    <td class="td-right td-bold">Rp 82.300.000</td>
+                    <td class="td-right td-success">2</td>
+                    <td class="td-right" style="color:#991b1b;font-weight:600">1</td>
+                    <td class="td-center"><span class="badge danger">Tidak Match</span></td>
+                    <td class="td-right"><button class="btn btn-sm" style="background:#eef2ff;color:#1e40af" onclick="showToast('Membuka detail pendataan','indigo')">Detail</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- SUB: FEE DISBURSEMENT -->
+        <div id="recon-sub-fee-disbursement" class="recon-sub hidden space-y">
+
+          <!-- METRIC STRIP -->
+          <div class="ent-metric-strip three">
+            <div class="ent-metric">
+              <div class="ent-metric-label">Total Fee Terkumpul</div>
+              <div class="ent-metric-value">Rp 84.520.000</div>
+              <div class="ent-metric-delta">28.410 transaksi</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Sudah Disbursed</div>
+              <div class="ent-metric-value" style="color:#166534">Rp 65.080.000</div>
+              <div class="ent-metric-delta">77.0% dari total fee</div>
+            </div>
+            <div class="ent-metric">
+              <div class="ent-metric-label">Pending Disbursement</div>
+              <div class="ent-metric-value" style="color:#92400e">Rp 19.440.000</div>
+              <div class="ent-metric-delta">23.0% belum disalurkan</div>
+            </div>
+          </div>
+
+          <!-- DISBURSEMENT TABLE -->
+          <div class="card" style="overflow:hidden">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Rincian Fee &amp; Status Disbursement</div>
+                <div class="card-subtitle">Status settlement fee VA per channel bank</div>
+              </div>
+              <button class="btn btn-dark btn-sm" onclick="showToast('Laporan disbursement berhasil diunduh','emerald')">
+                <i data-lucide="download"></i> Export
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table ent-channel-table">
+                <thead>
+                  <tr>
+                    <th>Channel</th>
+                    <th class="right">Jumlah Trx</th>
+                    <th class="right">Total Fee</th>
+                    <th class="right">Sudah Disbursed</th>
+                    <th class="right">Sisa</th>
+                    <th style="width:12%">Progress</th>
+                    <th class="center">Status</th>
+                    <th>Tanggal</th>
+                    <th class="right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="channel-tag bri">BRIVA</span></td>
+                    <td class="td-right td-bold">10.420</td>
+                    <td class="td-right td-bold">Rp 26.050.000</td>
+                    <td class="td-right td-success">Rp 26.050.000</td>
+                    <td class="td-right td-muted">Rp 0</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:100%;background:#166534"></div></div></td>
+                    <td class="td-center"><span class="badge success">Settled</span></td>
+                    <td class="td-muted">28 Des 2026</td>
+                    <td class="td-right"><button class="btn btn-sm" style="background:#f1f5f9;color:#334155" onclick="showToast('Detail BRIVA disbursement','indigo')">Lihat</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag bni">BNI VA</span></td>
+                    <td class="td-right td-bold">6.150</td>
+                    <td class="td-right td-bold">Rp 18.450.000</td>
+                    <td class="td-right td-success">Rp 18.450.000</td>
+                    <td class="td-right td-muted">Rp 0</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:100%;background:#166534"></div></div></td>
+                    <td class="td-center"><span class="badge success">Settled</span></td>
+                    <td class="td-muted">28 Des 2026</td>
+                    <td class="td-right"><button class="btn btn-sm" style="background:#f1f5f9;color:#334155" onclick="showToast('Detail BNI disbursement','indigo')">Lihat</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag mdr">Mandiri Bill</span></td>
+                    <td class="td-right td-bold">5.240</td>
+                    <td class="td-right td-bold">Rp 18.340.000</td>
+                    <td class="td-right td-muted">Rp 0</td>
+                    <td class="td-right td-danger">Rp 18.340.000</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:2%;background:#991b1b"></div></div></td>
+                    <td class="td-center"><span class="badge warning">Proses</span></td>
+                    <td class="td-muted">— Belum —</td>
+                    <td class="td-right"><button class="btn btn-sm btn-primary" onclick="showToast('Proses disbursement Mandiri...','indigo')">Proses</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag bca">BCA VA</span></td>
+                    <td class="td-right td-bold">4.100</td>
+                    <td class="td-right td-bold">Rp 15.580.000</td>
+                    <td class="td-right td-success">Rp 15.580.000</td>
+                    <td class="td-right td-muted">Rp 0</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:100%;background:#166534"></div></div></td>
+                    <td class="td-center"><span class="badge success">Settled</span></td>
+                    <td class="td-muted">27 Des 2026</td>
+                    <td class="td-right"><button class="btn btn-sm" style="background:#f1f5f9;color:#334155" onclick="showToast('Detail BCA disbursement','indigo')">Lihat</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag bsi">BSI VA</span></td>
+                    <td class="td-right td-bold">2.500</td>
+                    <td class="td-right td-bold">Rp 6.100.000</td>
+                    <td class="td-right td-success">Rp 5.000.000</td>
+                    <td class="td-right td-danger">Rp 1.100.000</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:82%;background:#92400e"></div></div></td>
+                    <td class="td-center"><span class="badge warning">Sebagian</span></td>
+                    <td class="td-muted">29 Des 2026</td>
+                    <td class="td-right"><button class="btn btn-sm btn-primary" onclick="showToast('Proses sisa disbursement BSI...','indigo')">Proses</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+      <!-- =====================================================
+           TAB: DATA FEE VA
+           ===================================================== -->
+      <section id="tab-feeva" class="tab-section space-y">
+
+        <!-- Tab Navigation: Data Fee | Data Fee VA | Data Fee Cashback -->
+        <div class="recon-tabs">
+          <button class="recon-tab active" data-feetab="fee" onclick="switchFeeTab('fee')">
+            <i data-lucide="credit-card"></i> Data Fee
+          </button>
+          <button class="recon-tab" data-feetab="feeva" onclick="switchFeeTab('feeva')">
+            <i data-lucide="banknote"></i> Data Fee VA
+          </button>
+          <button class="recon-tab" data-feetab="cashback" onclick="switchFeeTab('cashback')">
+            <i data-lucide="gift"></i> Data Fee Cashback
+          </button>
+        </div>
+
+        <!-- METRIC STRIP -->
+        <div class="ent-metric-strip three">
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total Akumulasi Fee (Bulan Ini)</div>
+            <div class="ent-metric-value">Rp 84.520.000</div>
+            <div class="ent-metric-delta">28.410 trx via Winpay · Des 2026</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Akumulasi Fee Hari Ini</div>
+            <div class="ent-metric-value">Rp 3.720.000</div>
+            <div class="ent-metric-delta">rata-rata Rp 3.000 / trx</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Fee Dasar Winpay</div>
+            <div class="ent-metric-value">Rp 500 <span class="ent-metric-unit">/ trx</span></div>
+            <div class="ent-metric-delta">fee proses PSP, sebelum channel</div>
+          </div>
+        </div>
+
+        <!-- SUB-TAB: DATA FEE (existing channel table) -->
+        <div id="fee-tab-fee" class="fee-sub-tab space-y">
+
+          <!-- FEE FLOW: Winpay → Virtual Account -->
+          <div class="ent-pool">
+            <div class="ent-pool-head">
+              <span class="ent-pool-title">Struktur Fee — Winpay Payment → Virtual Account</span>
+              <span class="badge info" style="font-size:10px">Base PSP + Channel Fee</span>
+            </div>
+            <div class="ent-pool-grid" style="grid-template-columns:repeat(3,1fr)">
+              <div class="ent-pool-item">
+                <div class="ent-pool-label">1. Winpay Payment (PSP)</div>
+                <div class="ent-pool-value">Rp 500 <span class="ent-metric-unit" style="font-size:11px">/ trx</span></div>
+                <div class="ent-pool-sub">Fee proses dasar setiap transaksi</div>
+              </div>
+              <div class="ent-pool-item">
+                <div class="ent-pool-label">2. Channel VA (Bank)</div>
+                <div class="ent-pool-value">Rp 1.940 – 3.300</div>
+                <div class="ent-pool-sub">Fee tambahan per channel bank VA</div>
+              </div>
+              <div class="ent-pool-item">
+                <div class="ent-pool-label">3. Total Fee / Transaksi</div>
+                <div class="ent-pool-value">Rp 2.440 – 3.800</div>
+                <div class="ent-pool-sub">Winpay + channel VA</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CHANNEL FEE TABLE -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Rincian Tarif &amp; Akumulasi Fee per Channel VA</div>
+                <div class="card-subtitle">Fee dasar Winpay + fee channel bank, beserta status settlement</div>
+              </div>
+              <span style="font-size:11px;color:var(--slate-500)">5 channel aktif</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table ent-channel-table">
+                <thead>
+                  <tr>
+                    <th>Channel VA</th>
+                    <th>Bank Mitra</th>
+                    <th class="right">Fee Winpay</th>
+                    <th class="right">Fee Channel</th>
+                    <th class="right">Total / Trx</th>
+                    <th class="right">Jumlah Trx</th>
+                    <th class="right">Total Akumulasi</th>
+                    <th style="width:14%">Proporsi</th>
+                    <th class="center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="channel-tag bri">BRIVA</span></td>
+                    <td class="td-muted">Bank Rakyat Indonesia</td>
+                    <td class="td-right td-muted">Rp 500</td>
+                    <td class="td-right">Rp 2.000</td>
+                    <td class="td-right td-bold">Rp 2.500</td>
+                    <td class="td-right td-bold">10.420</td>
+                    <td class="td-right td-bold">Rp 26.050.000</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:100%;background:#f59e0b"></div></div></td>
+                    <td class="td-center"><span class="badge success">Settled</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag bni">BNI VA</span></td>
+                    <td class="td-muted">Bank Negara Indonesia</td>
+                    <td class="td-right td-muted">Rp 500</td>
+                    <td class="td-right">Rp 2.500</td>
+                    <td class="td-right td-bold">Rp 3.000</td>
+                    <td class="td-right td-bold">6.150</td>
+                    <td class="td-right td-bold">Rp 18.450.000</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:70.8%;background:#3b82f6"></div></div></td>
+                    <td class="td-center"><span class="badge success">Settled</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag mdr">Mandiri Bill</span></td>
+                    <td class="td-muted">Bank Mandiri</td>
+                    <td class="td-right td-muted">Rp 500</td>
+                    <td class="td-right">Rp 3.000</td>
+                    <td class="td-right td-bold">Rp 3.500</td>
+                    <td class="td-right td-bold">5.240</td>
+                    <td class="td-right td-bold">Rp 18.340.000</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:70.4%;background:#f97316"></div></div></td>
+                    <td class="td-center"><span class="badge warning">Proses</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag bca">BCA VA</span></td>
+                    <td class="td-muted">Bank Central Asia</td>
+                    <td class="td-right td-muted">Rp 500</td>
+                    <td class="td-right">Rp 3.300</td>
+                    <td class="td-right td-bold">Rp 3.800</td>
+                    <td class="td-right td-bold">4.100</td>
+                    <td class="td-right td-bold">Rp 15.580.000</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:59.8%;background:#ec4899"></div></div></td>
+                    <td class="td-center"><span class="badge success">Settled</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="channel-tag bsi">BSI VA</span></td>
+                    <td class="td-muted">Bank Syariah Indonesia</td>
+                    <td class="td-right td-muted">Rp 500</td>
+                    <td class="td-right">Rp 1.940</td>
+                    <td class="td-right td-bold">Rp 2.440</td>
+                    <td class="td-right td-bold">2.500</td>
+                    <td class="td-right td-bold">Rp 6.100.000</td>
+                    <td><div class="ent-bar"><div class="ent-bar-fill" style="width:23.4%;background:#10b981"></div></div></td>
+                    <td class="td-center"><span class="badge success">Settled</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- SUB-TAB: DATA FEE VA -->
+        <div id="fee-tab-feeva" class="fee-sub-tab hidden space-y">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Data Fee VA per Sekolah</div>
+                <div class="card-subtitle">Centang beberapa sekolah lalu <strong>Tarik Semua</strong>, atau tarik satu sekolah lewat tombol di baris.</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="tarik-btn-feeva" onclick="openTarik('feeva')">
+                <i data-lucide="arrow-down-to-line"></i><span>Tarik Semua</span>
+              </button>
+            </div>
+            <div class="fee-toolbar">
+              <div class="search-wrap">
+                <i data-lucide="search"></i>
+                <input type="text" class="form-input" id="search-feeva" placeholder="Cari sekolah atau channel..." oninput="renderFeeTable('feeva')">
+              </div>
+              <select class="form-select" id="status-feeva" onchange="renderFeeTable('feeva')">
+                <option value="">Semua Status</option>
+                <option value="Tersedia">Tersedia</option>
+                <option value="Sudah Ditarik">Sudah Ditarik</option>
+              </select>
+              <div class="fee-sel-info" id="sel-info-feeva"></div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="center" style="width:40px"><input type="checkbox" id="select-all-feeva" onchange="toggleSelectAllFee('feeva', this.checked)" title="Pilih semua sekolah"></th>
+                    <th>Sekolah</th>
+                    <th>Channel</th>
+                    <th class="right">Jml Trx</th>
+                    <th class="right">Fee Perusahaan</th>
+                    <th class="right">Fee Sekolah</th>
+                    <th class="right">Fee Tersedia</th>
+                    <th class="center">Status</th>
+                    <th class="right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="feeva-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <!-- SUB-TAB: DATA FEE CASHBACK -->
+        <div id="fee-tab-cashback" class="fee-sub-tab hidden space-y">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Data Fee Cashback per Sekolah</div>
+                <div class="card-subtitle">Centang beberapa sekolah lalu <strong>Tarik Semua</strong>, atau tarik satu sekolah lewat tombol di baris.</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="tarik-btn-cashback" onclick="openTarik('cashback')">
+                <i data-lucide="arrow-down-to-line"></i><span>Tarik Semua</span>
+              </button>
+            </div>
+            <div class="fee-toolbar">
+              <div class="search-wrap">
+                <i data-lucide="search"></i>
+                <input type="text" class="form-input" id="search-cashback" placeholder="Cari sekolah..." oninput="renderFeeTable('cashback')">
+              </div>
+              <select class="form-select" id="status-cashback" onchange="renderFeeTable('cashback')">
+                <option value="">Semua Status</option>
+                <option value="Tersedia">Tersedia</option>
+                <option value="Sudah Ditarik">Sudah Ditarik</option>
+              </select>
+              <div class="fee-sel-info" id="sel-info-cashback"></div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="center" style="width:40px"><input type="checkbox" id="select-all-cashback" onchange="toggleSelectAllFee('cashback', this.checked)" title="Pilih semua sekolah"></th>
+                    <th>Sekolah</th>
+                    <th class="right">Jml Trx</th>
+                    <th class="right">Tarif Cashback / Trx</th>
+                    <th class="right">Cashback Tersedia</th>
+                    <th class="center">Status</th>
+                    <th class="right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="cashback-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+
+<!-- =====================================================
+           TAB: DATA MASTER
+           ===================================================== -->
+      <section id="tab-upload" class="tab-section space-y">
+
+        <!-- METRIC STRIP -->
+        <div class="ent-metric-strip three">
+          <div class="ent-metric">
+            <div class="ent-metric-label">File Partner Terproses</div>
+            <div class="ent-metric-value">24 <span class="ent-metric-unit">file</span></div>
+            <div class="ent-metric-delta">Excel &amp; CSV dari rekonsiliasi</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Baris Terproses</div>
+            <div class="ent-metric-value">26.593</div>
+            <div class="ent-metric-delta">bulan ini</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Error Baris</div>
+            <div class="ent-metric-value" style="color:#991b1b">28</div>
+            <div class="ent-metric-delta">0.11% dari total baris</div>
+          </div>
+        </div>
+
+        <!-- HISTORY TABLE -->
+        <div class="card" style="overflow:hidden">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Riwayat Update Master Data — Rekonsiliasi Partner</div>
+              <div class="card-subtitle">Data master berasal dari proses rekonsiliasi otomatis · hanya format .xlsx &amp; .csv</div>
+            </div>
+            <span class="badge info" style="font-size:10px">
+              <i data-lucide="shield-check" style="width:12px;height:12px;margin-right:3px"></i>Sumber: Proses Rekonsiliasi
+            </span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Nama File</th>
+                  <th>Periode Data</th>
+                  <th class="right">Baris Diproses</th>
+                  <th class="right">Berhasil</th>
+                  <th class="right">Error</th>
+                  <th>Waktu Upload</th>
+                  <th>Oleh</th>
+                  <th class="center">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="td-mono" style="font-size:12px">rekon_des2026_w4_partner.csv</td>
+                  <td class="td-muted">22–29 Des 2026</td>
+                  <td class="td-right td-bold">1.238</td>
+                  <td class="td-right td-success">1.235</td>
+                  <td class="td-right td-danger">3</td>
+                  <td class="td-muted">29 Des 2026, 08:15</td>
+                  <td class="td-muted">Arief Rahman</td>
+                  <td class="td-center"><span class="badge success">Selesai</span></td>
+                </tr>
+                <tr>
+                  <td class="td-mono" style="font-size:12px">rekon_des2026_w3_partner.xlsx</td>
+                  <td class="td-muted">15–21 Des 2026</td>
+                  <td class="td-right td-bold">1.190</td>
+                  <td class="td-right td-success">1.190</td>
+                  <td class="td-right td-muted">0</td>
+                  <td class="td-muted">22 Des 2026, 09:30</td>
+                  <td class="td-muted">Arief Rahman</td>
+                  <td class="td-center"><span class="badge success">Selesai</span></td>
+                </tr>
+                <tr>
+                  <td class="td-mono" style="font-size:12px">rekon_nov2026_partner.csv</td>
+                  <td class="td-muted">Nov 2026</td>
+                  <td class="td-right td-bold">24.165</td>
+                  <td class="td-right td-success">24.140</td>
+                  <td class="td-right td-danger">25</td>
+                  <td class="td-muted">01 Des 2026, 10:00</td>
+                  <td class="td-muted">Siti Rahayu</td>
+                  <td class="td-center"><span class="badge warning">Partial Error</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- =====================================================
+           TAB: AUDIT
+           ===================================================== -->
+      <section id="tab-audit" class="tab-section space-y">
+
+        <div class="ent-metric-strip three">
+          <div class="ent-metric">
+            <div class="ent-metric-label">Total Aktivitas Tercatat</div>
+            <div class="ent-metric-value" id="audit-m-total">0</div>
+            <div class="ent-metric-delta">seluruh kategori, sesi demo ini + riwayat</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Perubahan Data Rekon</div>
+            <div class="ent-metric-value" id="audit-m-recon">0</div>
+            <div class="ent-metric-delta" id="audit-m-recon-sub">match manual, koreksi nominal, upload partner</div>
+          </div>
+          <div class="ent-metric">
+            <div class="ent-metric-label">Penarikan Dana</div>
+            <div class="ent-metric-value" id="audit-m-wd">Rp 0</div>
+            <div class="ent-metric-delta" id="audit-m-wd-sub">fee VA &amp; cashback ditarik</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Jejak Audit</div>
+              <div class="card-subtitle">Siapa mengubah apa, kapan, dan nilai sebelum &rarr; sesudah. Log tidak dapat diubah dari aplikasi.</div>
+            </div>
+            <button class="btn btn-dark btn-sm" onclick="showToast('Log audit diekspor ke audit-log.csv (demo)','emerald')">
+              <i data-lucide="download"></i><span>Export</span>
+            </button>
+          </div>
+          <div class="audit-toolbar">
+            <div class="audit-pills" id="audit-pills">
+              <button class="audit-pill active" data-cat="" onclick="setAuditCat('')">Semua</button>
+              <button class="audit-pill" data-cat="Perubahan Data Rekon" onclick="setAuditCat('Perubahan Data Rekon')">Perubahan Data Rekon</button>
+              <button class="audit-pill" data-cat="Penarikan Dana" onclick="setAuditCat('Penarikan Dana')">Penarikan Dana</button>
+              <button class="audit-pill" data-cat="Akses" onclick="setAuditCat('Akses')">Akses</button>
+            </div>
+            <div class="search-wrap" style="min-width:240px">
+              <i data-lucide="search"></i>
+              <input type="text" class="form-input" id="audit-search" placeholder="Cari objek, user, keterangan, ref..." oninput="renderAudit()">
+            </div>
+            <select class="form-select" id="audit-user" onchange="renderAudit()"><option value="">Semua User</option></select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table audit-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>User</th>
+                  <th>Kategori</th>
+                  <th>Aksi</th>
+                  <th>Objek</th>
+                  <th>Sebelum</th>
+                  <th>Sesudah</th>
+                  <th>Keterangan / Bukti</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+          <div class="audit-foot" id="audit-count"></div>
+        </div>
+
+      </section>
+
+    </main>
+  </div><!-- /.main-wrapper -->
+</div><!-- /.app -->
+
+<!-- Hidden pie canvases (JS still computes, no visual) -->
+<canvas id="recon-batch-pie" style="display:none"></canvas>
+<canvas id="recon-daily-pie" style="display:none"></canvas>
+<canvas id="recon-detail-pie" style="display:none"></canvas>
+
+<!-- ===== Modal Match Compare (Verifikasi Match Manual) ===== -->
+<div id="modal-match-compare" class="modal-overlay">
+  <div class="modal-box compare mm">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-match-compare-title">Verifikasi Match Manual</span>
+      <button class="modal-close" onclick="closeMatchModal()"><i data-lucide="x"></i></button>
+    </div>
+
+    <!-- Summary stats strip -->
+    <div class="modal-stat-strip">
+      <div class="modal-stat-box total"><div class="modal-stat-num" id="modal-stat-total">0</div><div class="modal-stat-lbl">Total</div></div>
+      <div class="modal-stat-box match"><div class="modal-stat-num" id="modal-stat-match">0</div><div class="modal-stat-lbl">Match</div></div>
+      <div class="modal-stat-box pending"><div class="modal-stat-num" id="modal-stat-pending">0</div><div class="modal-stat-lbl">Pending</div></div>
+      <div class="modal-stat-box unmatch"><div class="modal-stat-num" id="modal-stat-unmatch">0</div><div class="modal-stat-lbl">Tidak Match</div></div>
+    </div>
+
+    <!-- 1. Pembanding -->
+    <div class="mm-title">1 &middot; Pembanding Data <span id="mm-trx-label"></span></div>
+    <table class="cmp-table">
+      <thead>
+        <tr><th>Field</th><th class="psp">Data PSP (Bank)</th><th class="ptr">Data Partner / Client</th><th>Hasil</th></tr>
+      </thead>
+      <tbody id="cmp-tbody"></tbody>
+    </table>
+
+    <!-- MODE APPROVE -->
+    <div class="compare-approval" id="match-compare-footer">
+      <div class="mm-title">2 &middot; Penyesuaian Nominal</div>
+      <div class="adj-group" id="adj-group">
+        <label class="adj-opt">
+          <input type="radio" name="adj-mode" value="psp" checked onchange="updateMatchImpact()">
+          <span><b>Ikuti nominal PSP (Bank)</b> <em id="adj-psp-val"></em><small>Data partner dikoreksi mengikuti mutasi bank.</small></span>
+        </label>
+        <label class="adj-opt">
+          <input type="radio" name="adj-mode" value="partner" onchange="updateMatchImpact()">
+          <span><b>Ikuti nominal Partner</b> <em id="adj-partner-val"></em><small>Data PSP dikoreksi mengikuti data partner — mengubah nominal bank.</small></span>
+        </label>
+        <label class="adj-opt">
+          <input type="radio" name="adj-mode" value="custom" onchange="updateMatchImpact()">
+          <span><b>Nominal koreksi manual</b>
+            <input type="number" min="0" step="1" class="form-field adj-custom" id="adj-custom" placeholder="Masukkan nominal akhir (Rp)" oninput="updateMatchImpact()">
+            <small>Kedua sisi diset ke nominal ini. Gunakan bila keduanya salah.</small></span>
+        </label>
+      </div>
+
+      <div class="impact-box" id="mm-impact"></div>
+      <div class="mm-warn" id="mm-warn"></div>
+
+      <div class="mm-title">3 &middot; Dasar &amp; Bukti</div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Penyebab Selisih <span class="req">*</span></label>
+          <select class="form-select" id="mm-cause" style="width:100%">
+            <option value="">— Pilih penyebab —</option>
+            <option>Biaya admin / potongan bank</option>
+            <option>Pembayaran dobel</option>
+            <option>Belum settlement / cut-off</option>
+            <option>Salah input data partner</option>
+            <option>Transaksi batch belum masuk mutasi</option>
+            <option>Lainnya</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bukti Pendukung <span class="req" id="mm-proof-req">*</span></label>
+          <label class="proof-drop" id="mm-proof-drop">
+            <i data-lucide="paperclip"></i>
+            <span id="mm-proof-name">Pilih file (PDF / gambar / Excel)</span>
+            <input type="file" id="mm-proof" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv" onchange="onProofSelected(this)">
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Keterangan Approval <span class="req">*</span></label>
+        <textarea class="form-field" id="match-approval-note" rows="2"
+          placeholder="Contoh: Dikonfirmasi tim keuangan via mutasi rekening koran 29 Des; selisih = biaya admin bank."></textarea>
+      </div>
+      <label class="mm-check"><input type="checkbox" id="mm-verified"> Saya telah memeriksa pembanding &amp; bukti, dan memahami perubahan ini akan tercatat di Audit.</label>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" onclick="closeMatchModal()">Batal</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="approveManualMatch()">
+          <i data-lucide="check-circle-2"></i> Approve &amp; Match
+        </button>
+      </div>
+    </div>
+
+    <!-- MODE VIEW -->
+    <div class="compare-approval" id="match-view-footer" style="display:none">
+      <div class="mm-title">Riwayat Perubahan</div>
+      <div id="mm-history"></div>
+      <div class="form-group" style="margin-top:12px">
+        <label class="form-label">Keterangan</label>
+        <textarea class="form-field" id="match-approval-note-view" rows="2" readonly style="background:var(--slate-50);color:var(--slate-600)"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-dark btn-sm" onclick="closeMatchModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Modal View Sekolah (Read-Only) ===== -->
+<div id="modal-view-sekolah" class="modal-overlay">
+  <div class="modal-box" style="max-width:580px">
+    <div class="modal-header">
+      <span class="modal-title">Detail Data Sekolah</span>
+      <button class="modal-close" onclick="toggleModal('modal-view-sekolah',false)">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+
+    <!-- School header banner -->
+    <div class="view-school-header">
+      <div class="view-school-avatar"><i data-lucide="school"></i></div>
+      <div>
+        <div class="view-school-name" id="vs-school-name">—</div>
+        <div class="view-school-code" id="vs-school-code">—</div>
+      </div>
+      <div style="margin-left:auto">
+        <span class="badge success" style="font-size:12px;padding:6px 12px">
+          <span class="badge-dot"></span> Aktif
+        </span>
+      </div>
+    </div>
+
+    <!-- Informasi Dasar -->
+    <div class="view-section-label">Informasi Dasar</div>
+    <div class="view-info-grid">
+      <div class="view-info-item">
+        <div class="view-info-label">Kode Sekolah</div>
+        <div class="view-info-value mono" id="vs-kode">—</div>
+      </div>
+      <div class="view-info-item">
+        <div class="view-info-label">Kode Biller</div>
+        <div class="view-info-value mono" id="vs-biller">—</div>
+      </div>
+      <div class="view-info-item" style="grid-column:1/-1">
+        <div class="view-info-label">Nama Sekolah</div>
+        <div class="view-info-value" id="vs-nama">—</div>
+      </div>
+      <div class="view-info-item">
+        <div class="view-info-label">Kota / Kabupaten</div>
+        <div class="view-info-value" id="vs-kota">—</div>
+      </div>
+      <div class="view-info-item">
+        <div class="view-info-label">Disbursement</div>
+        <div class="view-info-value" id="vs-disbursement">—</div>
+      </div>
+    </div>
+
+    <div class="view-section-sep"></div>
+
+    <!-- Rekening -->
+    <div class="view-section-label">Rekening &amp; Fee</div>
+    <div class="view-info-grid">
+      <div class="view-info-item">
+        <div class="view-info-label">Bank Mitra</div>
+        <div class="view-info-value" id="vs-bank">—</div>
+      </div>
+      <div class="view-info-item">
+        <div class="view-info-label">No. Rekening</div>
+        <div class="view-info-value mono" id="vs-rekening">—</div>
+      </div>
+      <div class="view-info-item">
+        <div class="view-info-label">Biaya Admin</div>
+        <div class="view-info-value" id="vs-biaya-admin">—</div>
+      </div>
+    </div>
+
+    <div class="view-section-sep"></div>
+
+    <!-- Channel VA -->
+    <div class="view-section-label">Channel VA Aktif</div>
+    <div id="vs-channels" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"></div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-cancel" onclick="toggleModal('modal-view-sekolah',false)">Tutup</button>
+      <button type="button" class="btn btn-primary btn-sm"
+        onclick="toggleModal('modal-view-sekolah',false); setTimeout(()=>openEditSekolah(Object.assign({},window._viewSekolahData||{})),50)">
+        <i data-lucide="edit-3" style="width:14px;height:14px"></i> Edit Data
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Modal Pengaturan Sekolah (Lengkap) ===== -->
+<div id="modal-edit-sekolah" class="modal-overlay">
+  <div class="modal-box school">
+    <div class="modal-header">
+      <span class="modal-title">Pengaturan Data Sekolah</span>
+      <button class="modal-close" onclick="toggleModal('modal-edit-sekolah',false)">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <form onsubmit="submitEditSekolah(event)">
+      <div class="modal-scroll">
+
+        <!-- SECTION 2.1: Informasi Dasar -->
+        <div class="settings-section">
+          <div class="settings-section-title">Informasi Dasar</div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Kode Sekolah</label>
+              <input class="form-field" id="edit-kode-sekolah" type="text" readonly
+                style="background:var(--slate-50);color:var(--slate-500);cursor:not-allowed">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kode Institusi</label>
+              <input class="form-field" id="edit-kode-institusi" type="text" placeholder="Contoh: INST-20001">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nama Sekolah</label>
+            <input class="form-field" id="edit-nama-sekolah" type="text" required placeholder="Nama lengkap sekolah">
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Nama PIC</label>
+              <input class="form-field" id="edit-nama-pic" type="text" placeholder="Nama penanggung jawab">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nomor PIC</label>
+              <input class="form-field" id="edit-nomor-pic" type="tel" placeholder="08xx-xxxx-xxxx">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email PIC</label>
+            <input class="form-field" id="edit-email-pic" type="email" placeholder="pic@sekolah.sch.id">
+          </div>
+        </div>
+
+        <!-- SECTION 2.2: Penggunaan Channel VA dengan fee per channel -->
+        <div class="settings-section">
+          <div class="settings-section-title">Penggunaan Channel VA</div>
+          <div style="font-size:12px;color:var(--slate-500);margin-bottom:10px">
+            Centang channel aktif — klik untuk mengatur fee per channel
+          </div>
+
+          <div class="channel-item">
+            <label class="ch-check-label">
+              <input type="checkbox" id="ch-bri" value="BRI" onchange="toggleChannelFee('bri')">
+              <span class="channel-tag bri">BRIVA</span>
+              <span>BRI Virtual Account</span>
+            </label>
+            <div id="fee-bri" class="channel-fee-form" style="display:none">
+              <div class="channel-fee-title">Fee VA — BRIVA</div>
+              <div class="fee-fields-grid">
+                <div><div class="fee-field-label">Biaya Admin</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Bank</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Perusahaan</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Sekolah</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="channel-item">
+            <label class="ch-check-label">
+              <input type="checkbox" id="ch-bni" value="BNI" onchange="toggleChannelFee('bni')">
+              <span class="channel-tag bni">BNI VA</span>
+              <span>BNI Virtual Account</span>
+            </label>
+            <div id="fee-bni" class="channel-fee-form" style="display:none">
+              <div class="channel-fee-title">Fee VA — BNI VA</div>
+              <div class="fee-fields-grid">
+                <div><div class="fee-field-label">Biaya Admin</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Bank</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Perusahaan</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Sekolah</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="channel-item">
+            <label class="ch-check-label">
+              <input type="checkbox" id="ch-mandiri" value="Mandiri" onchange="toggleChannelFee('mandiri')">
+              <span class="channel-tag mdr">Mandiri Bill</span>
+              <span>Mandiri Bill Payment</span>
+            </label>
+            <div id="fee-mandiri" class="channel-fee-form" style="display:none">
+              <div class="channel-fee-title">Fee VA — Mandiri Bill</div>
+              <div class="fee-fields-grid">
+                <div><div class="fee-field-label">Biaya Admin</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Bank</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Perusahaan</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Sekolah</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="channel-item">
+            <label class="ch-check-label">
+              <input type="checkbox" id="ch-bca" value="BCA" onchange="toggleChannelFee('bca')">
+              <span class="channel-tag bca">BCA VA</span>
+              <span>BCA Virtual Account</span>
+            </label>
+            <div id="fee-bca" class="channel-fee-form" style="display:none">
+              <div class="channel-fee-title">Fee VA — BCA VA</div>
+              <div class="fee-fields-grid">
+                <div><div class="fee-field-label">Biaya Admin</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Bank</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Perusahaan</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Sekolah</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="channel-item">
+            <label class="ch-check-label">
+              <input type="checkbox" id="ch-bsi" value="BSI" onchange="toggleChannelFee('bsi')">
+              <span class="channel-tag bsi">BSI VA</span>
+              <span>BSI Virtual Account</span>
+            </label>
+            <div id="fee-bsi" class="channel-fee-form" style="display:none">
+              <div class="channel-fee-title">Fee VA — BSI VA</div>
+              <div class="fee-fields-grid">
+                <div><div class="fee-field-label">Biaya Admin</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Bank</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Perusahaan</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+                <div><div class="fee-field-label">Fee Sekolah</div><input class="form-field" type="number" placeholder="Rp" min="0"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 2.3: Rekening & Disbursement -->
+        <div class="settings-section">
+          <div class="settings-section-title">Rekening &amp; Disbursement</div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Bank Mitra (Rekening Induk)</label>
+              <select class="form-field" id="edit-bank">
+                <option value="BRI">BRI</option>
+                <option value="BNI">BNI</option>
+                <option value="Mandiri">Mandiri</option>
+                <option value="BCA">BCA</option>
+                <option value="BSI">BSI</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">No. Rekening Induk</label>
+              <input class="form-field" id="edit-rekening" type="text" placeholder="Nomor rekening">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nama Rekening</label>
+            <input class="form-field" id="edit-nama-rekening" type="text" placeholder="Nama pemilik rekening">
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Biaya Admin Tetap (Rp/trx)</label>
+              <input class="form-field" id="edit-biaya-admin-tetap" type="number" placeholder="Contoh: 2500" min="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Disbursement Status</label>
+              <div style="margin-top:8px">
+                <label class="toggle-switch">
+                  <label class="toggle-input">
+                    <input type="checkbox" id="edit-disbursement" checked
+                      onchange="document.getElementById('disbursement-label').textContent=this.checked?'Aktif':'Non-aktif'">
+                    <span class="toggle-slider"></span>
+                  </label>
+                  <span id="disbursement-label">Aktif</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 2.4: Pengaturan Potongan Fee -->
+        <div class="settings-section">
+          <div class="settings-section-title">Pengaturan Potongan Fee</div>
+          <div style="font-size:12px;color:var(--slate-500);margin-bottom:12px">
+            Tentukan cara potongan fee untuk masing-masing entitas
+          </div>
+          <div class="potong-row">
+            <span class="potong-label">Pendataan</span>
+            <div class="potong-options">
+              <label class="potong-opt"><input type="radio" name="potong-pendataan" value="belakang" checked>Potong Belakang</label>
+              <label class="potong-opt"><input type="radio" name="potong-pendataan" value="depan">Potong Depan</label>
+              <label class="potong-opt"><input type="radio" name="potong-pendataan" value="free">Free</label>
+            </div>
+          </div>
+          <div class="potong-row">
+            <span class="potong-label">Merchant</span>
+            <div class="potong-options">
+              <label class="potong-opt"><input type="radio" name="potong-merchant" value="belakang" checked>Potong Belakang</label>
+              <label class="potong-opt"><input type="radio" name="potong-merchant" value="depan">Potong Depan</label>
+              <label class="potong-opt"><input type="radio" name="potong-merchant" value="free">Free</label>
+            </div>
+          </div>
+          <div class="potong-row">
+            <span class="potong-label">User / Pelajar</span>
+            <div class="potong-options">
+              <label class="potong-opt"><input type="radio" name="potong-user" value="belakang">Potong Belakang</label>
+              <label class="potong-opt"><input type="radio" name="potong-user" value="depan">Potong Depan</label>
+              <label class="potong-opt"><input type="radio" name="potong-user" value="free" checked>Free</label>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.modal-scroll -->
+      <div class="modal-footer" style="border-top:1px solid var(--slate-200);padding-top:14px;margin-top:4px">
+        <button type="button" class="btn-cancel" onclick="toggleModal('modal-edit-sekolah',false)">Batal</button>
+        <button type="submit" class="btn btn-primary btn-sm">
+          <i data-lucide="save" style="width:14px;height:14px"></i> Simpan Perubahan
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<!-- ===== Modal Tambah Sekolah ===== -->
+<div id="modal-tambah-sekolah" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title">Tambah Sekolah Baru</span>
+      <button class="modal-close" onclick="toggleModal('modal-tambah-sekolah',false)">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <form onsubmit="submitTambahSekolah(event)">
+      <div class="form-group">
+        <label class="form-label">Kode Sekolah</label>
+        <input class="form-field" type="text" required placeholder="Contoh: SCH-143">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nama Sekolah</label>
+        <input class="form-field" type="text" required placeholder="Contoh: SMA Negeri 3 Surabaya">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Kota / Kabupaten</label>
+        <input class="form-field" type="text" required placeholder="Contoh: Kota Surabaya">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bank &amp; No. Rekening Induk</label>
+        <input class="form-field" type="text" required placeholder="BRI • 0083-01-XXXX-30-1">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" onclick="toggleModal('modal-tambah-sekolah',false)">Batal</button>
+        <button type="submit" class="btn btn-primary btn-sm">Simpan Data</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Modal Tarik (langkah 1: popup jumlah) ===== -->
+<div id="modal-tarik" class="modal-overlay">
+  <div class="modal-box tarik">
+    <div class="modal-header">
+      <span class="modal-title" id="tarik-title">Tarik Fee VA</span>
+      <button class="modal-close" onclick="closeTarik()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="tarik-total">
+      <div class="tarik-total-label" id="tarik-total-label">Total Fee VA yang akan ditarik</div>
+      <div class="tarik-total-value" id="tarik-total-value">Rp 0</div>
+      <div class="tarik-total-sub" id="tarik-total-sub"></div>
+    </div>
+    <div class="tarik-list table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Sekolah</th><th class="right">Nominal</th></tr></thead>
+        <tbody id="tarik-list-body"></tbody>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-cancel" onclick="closeTarik()">Batal</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="tarikNext()">Lanjut <i data-lucide="arrow-right"></i></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Overlay Tarik (langkah 2: konfirmasi, langkah 3: hasil) ===== -->
+<div id="overlay-tarik" class="modal-overlay">
+  <div class="modal-box tarik">
+    <div id="tarik-confirm">
+      <div class="modal-header">
+        <span class="modal-title">Konfirmasi Penarikan</span>
+        <button class="modal-close" onclick="closeTarik()"><i data-lucide="x"></i></button>
+      </div>
+      <div class="tarik-sum">
+        <div><span>Jenis</span><b id="tc-jenis">—</b></div>
+        <div><span>Jumlah sekolah</span><b id="tc-count">0</b></div>
+        <div class="grand"><span>Total ditarik</span><b id="tc-total">Rp 0</b></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rekening Tujuan <span class="req">*</span></label>
+        <select class="form-select" id="tc-rek" style="width:100%">
+          <option>BCA &bull; 8830-1122-33 — Operasional Perusahaan</option>
+          <option>Mandiri &bull; 1370-0099-8877 — Pendapatan Fee</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Catatan</label>
+        <textarea class="form-field" id="tc-note" rows="2" placeholder="Opsional, contoh: Tarik fee periode Des 2026"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password untuk konfirmasi <span class="req">*</span></label>
+        <input type="password" class="form-field" id="tc-pass" placeholder="Masukkan password akun Anda" autocomplete="current-password" onkeydown="if(event.key==='Enter')tarikConfirm()">
+      </div>
+      <div class="mm-warn show" style="margin-top:0">Saldo sekolah terpilih akan menjadi <b>Rp 0</b> setelah penarikan dan tercatat di menu Audit.</div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" onclick="tarikBack()">Kembali</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="tarikConfirm()"><i data-lucide="check"></i> Tarik Dana</button>
+      </div>
+    </div>
+
+    <div id="tarik-done" style="display:none">
+      <div class="tarik-done-icon"><i data-lucide="check-circle-2"></i></div>
+      <div class="tarik-done-title">Penarikan berhasil diproses</div>
+      <div class="tarik-sum">
+        <div><span>No. Referensi</span><b id="td-ref">—</b></div>
+        <div><span>Jenis</span><b id="td-jenis">—</b></div>
+        <div><span>Sekolah</span><b id="td-count">0</b></div>
+        <div><span>Rekening tujuan</span><b id="td-rek" style="font-weight:600">—</b></div>
+        <div class="grand"><span>Total</span><b id="td-total">Rp 0</b></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-dark btn-sm" onclick="closeTarik()">Selesai</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div id="toast" class="toast">
+  <i data-lucide="info"></i>
+  <span id="toast-msg"></span>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
